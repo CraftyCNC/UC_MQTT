@@ -149,6 +149,30 @@ Namespace My
                 Me("MqttPassword") = value
             End Set
         End Property
+        
+        <Global.System.Configuration.UserScopedSettingAttribute(),  _
+         Global.System.Diagnostics.DebuggerNonUserCodeAttribute(),  _
+         Global.System.Configuration.DefaultSettingValueAttribute("True")>  _
+        Public Property dcOffEnabled() As Boolean
+            Get
+                Return CType(Me("dcOffEnabled"),Boolean)
+            End Get
+            Set
+                Me("dcOffEnabled") = value
+            End Set
+        End Property
+
+        <Global.System.Configuration.UserScopedSettingAttribute(),  _
+         Global.System.Diagnostics.DebuggerNonUserCodeAttribute(),  _
+         Global.System.Configuration.DefaultSettingValueAttribute("DustCollector")>  _
+        Public Property dcTopic() As String
+            Get
+                Return CType(Me("dcTopic"),String)
+            End Get
+            Set
+                Me("dcTopic") = value
+            End Set
+        End Property
     End Class
 End Namespace
 

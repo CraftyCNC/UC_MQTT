@@ -101,6 +101,8 @@ Public Class PluginForm
         tbPort.Text = My.Settings.Port
         cbAutoConnect.Checked = My.Settings.autoConnect
         chkboxAutoEnable.Checked = My.Settings.autoEnable
+        cbDCOff.Checked = My.Settings.dcOffEnabled
+        tbDCTopic.Text = My.Settings.dcTopic
         cbUseLogin.Checked = My.Settings.useLogin
         tbUser.Text = My.Settings.MqttUser
         tbPassword.Text = UnprotectPassword(My.Settings.MqttPassword)
@@ -686,8 +688,9 @@ Public Class PluginForm
 
         If PluginMain.filefinished = True Then
 
-            DC_CommandOFF()
-
+            If cbDCOff.Checked Then
+                DC_CommandOFF()
+            End If
 
             PluginMain.filefinished = False
 
@@ -700,11 +703,14 @@ Public Class PluginForm
     Private Sub DC_CommandOFF()
 
         If (client IsNot Nothing AndAlso client.IsConnected()) Then
-            Dim DCTopic As String = "DustCollector"
-
+            Dim DCTopic As String = tbDCTopic.Text.Trim()
+            If DCTopic.Length = 0 Then
+                ToolStripStatusLabel1.Text = "Dust collector topic is empty - OFF not sent"
+                Return
+            End If
 
             Try
-                Dim Qos As Byte = ComboBox2.SelectedIndex
+                Dim Qos As Byte = CByte(Math.Max(0, cbQOS.SelectedIndex))
                 client.Publish(DCTopic, Encoding.Default.GetBytes("OFF"), Qos, False)
                 ToolStripStatusLabel1.Text = "Publish to " + "{" + DCTopic + "}"
             Catch ex As Exception
@@ -1432,6 +1438,8 @@ Public Class PluginForm
         My.Settings.Port = tbPort.Text
         My.Settings.autoConnect = cbAutoConnect.Checked
         My.Settings.autoEnable = chkboxAutoEnable.Checked
+        My.Settings.dcOffEnabled = cbDCOff.Checked
+        My.Settings.dcTopic = tbDCTopic.Text
         My.Settings.useLogin = cbUseLogin.Checked
         My.Settings.MqttUser = tbUser.Text
         My.Settings.MqttPassword = ProtectPassword(tbPassword.Text)

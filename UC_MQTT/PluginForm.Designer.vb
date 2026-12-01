@@ -47,6 +47,9 @@ Partial Class PluginForm
         Me.RichTextBox2 = New System.Windows.Forms.RichTextBox()
         Me.GroupBox2 = New System.Windows.Forms.GroupBox()
         Me.tbPort = New System.Windows.Forms.TextBox()
+        Me.cbDCOff = New System.Windows.Forms.CheckBox()
+        Me.lblDCTopic = New System.Windows.Forms.Label()
+        Me.tbDCTopic = New System.Windows.Forms.TextBox()
         Me.cbUseLogin = New System.Windows.Forms.CheckBox()
         Me.lblUser = New System.Windows.Forms.Label()
         Me.tbUser = New System.Windows.Forms.TextBox()
@@ -224,6 +227,9 @@ Partial Class PluginForm
         Me.GroupBox4.Controls.Add(Me.Button1)
         Me.GroupBox4.Controls.Add(Me.cbAutoConnect)
         Me.GroupBox4.Controls.Add(Me.tbMachineTopic)
+        Me.GroupBox4.Controls.Add(Me.cbDCOff)
+        Me.GroupBox4.Controls.Add(Me.lblDCTopic)
+        Me.GroupBox4.Controls.Add(Me.tbDCTopic)
         Me.GroupBox4.Location = New System.Drawing.Point(348, 8)
         Me.GroupBox4.Name = "GroupBox4"
         Me.GroupBox4.Size = New System.Drawing.Size(366, 111)
@@ -262,6 +268,34 @@ Partial Class PluginForm
         Me.cbAutoConnect.Text = "Auto Connect on Startup"
         Me.cbAutoConnect.TextAlign = System.Drawing.ContentAlignment.TopLeft
         Me.cbAutoConnect.UseVisualStyleBackColor = True
+        '
+        'cbDCOff
+        '
+        Me.cbDCOff.AutoSize = True
+        Me.cbDCOff.Location = New System.Drawing.Point(15, 80)
+        Me.cbDCOff.Name = "cbDCOff"
+        Me.cbDCOff.Size = New System.Drawing.Size(150, 17)
+        Me.cbDCOff.TabIndex = 88
+        Me.cbDCOff.Tag = "ignore"
+        Me.cbDCOff.Text = "Dust collector OFF at end of run"
+        Me.cbDCOff.UseVisualStyleBackColor = True
+        '
+        'lblDCTopic
+        '
+        Me.lblDCTopic.AutoSize = True
+        Me.lblDCTopic.Location = New System.Drawing.Point(215, 82)
+        Me.lblDCTopic.Name = "lblDCTopic"
+        Me.lblDCTopic.Size = New System.Drawing.Size(37, 13)
+        Me.lblDCTopic.TabIndex = 89
+        Me.lblDCTopic.Text = "Topic:"
+        '
+        'tbDCTopic
+        '
+        Me.tbDCTopic.Location = New System.Drawing.Point(255, 78)
+        Me.tbDCTopic.Name = "tbDCTopic"
+        Me.tbDCTopic.Size = New System.Drawing.Size(100, 20)
+        Me.tbDCTopic.TabIndex = 90
+        Me.tbDCTopic.Tag = "ignore"
         '
         'tbMachineTopic
         '
@@ -1241,6 +1275,9 @@ Partial Class PluginForm
     Friend WithEvents cbQOS As Windows.Forms.ComboBox
     Friend WithEvents Label17 As Windows.Forms.Label
     Friend WithEvents tbPort As Windows.Forms.TextBox
+    Friend WithEvents cbDCOff As Windows.Forms.CheckBox
+    Friend WithEvents lblDCTopic As Windows.Forms.Label
+    Friend WithEvents tbDCTopic As Windows.Forms.TextBox
     Friend WithEvents cbUseLogin As Windows.Forms.CheckBox
     Friend WithEvents lblUser As Windows.Forms.Label
     Friend WithEvents tbUser As Windows.Forms.TextBox

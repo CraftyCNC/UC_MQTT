@@ -26,5 +26,11 @@
     <Setting Name="MqttPassword" Type="System.String" Scope="User">
       <Value Profile="(Default)" />
     </Setting>
+    <Setting Name="dcOffEnabled" Type="System.Boolean" Scope="User">
+      <Value Profile="(Default)">True</Value>
+    </Setting>
+    <Setting Name="dcTopic" Type="System.String" Scope="User">
+      <Value Profile="(Default)">DustCollector</Value>
+    </Setting>
   </Settings>
 </SettingsFile>
