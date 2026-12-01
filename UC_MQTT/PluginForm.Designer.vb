@@ -47,6 +47,11 @@ Partial Class PluginForm
         Me.RichTextBox2 = New System.Windows.Forms.RichTextBox()
         Me.GroupBox2 = New System.Windows.Forms.GroupBox()
         Me.tbPort = New System.Windows.Forms.TextBox()
+        Me.cbUseLogin = New System.Windows.Forms.CheckBox()
+        Me.lblUser = New System.Windows.Forms.Label()
+        Me.tbUser = New System.Windows.Forms.TextBox()
+        Me.lblPassword = New System.Windows.Forms.Label()
+        Me.tbPassword = New System.Windows.Forms.TextBox()
         Me.Label17 = New System.Windows.Forms.Label()
         Me.Label13 = New System.Windows.Forms.Label()
         Me.tbBroker = New System.Windows.Forms.TextBox()
@@ -366,6 +371,11 @@ Partial Class PluginForm
         '
         'GroupBox2
         '
+        Me.GroupBox2.Controls.Add(Me.cbUseLogin)
+        Me.GroupBox2.Controls.Add(Me.lblUser)
+        Me.GroupBox2.Controls.Add(Me.tbUser)
+        Me.GroupBox2.Controls.Add(Me.lblPassword)
+        Me.GroupBox2.Controls.Add(Me.tbPassword)
         Me.GroupBox2.Controls.Add(Me.tbPort)
         Me.GroupBox2.Controls.Add(Me.Label17)
         Me.GroupBox2.Controls.Add(Me.Label13)
@@ -376,10 +386,58 @@ Partial Class PluginForm
         Me.GroupBox2.Margin = New System.Windows.Forms.Padding(2)
         Me.GroupBox2.Name = "GroupBox2"
         Me.GroupBox2.Padding = New System.Windows.Forms.Padding(2)
-        Me.GroupBox2.Size = New System.Drawing.Size(336, 76)
+        Me.GroupBox2.Size = New System.Drawing.Size(336, 122)
         Me.GroupBox2.TabIndex = 30
         Me.GroupBox2.TabStop = False
         Me.GroupBox2.Text = "Config"
+        '
+        'cbUseLogin
+        '
+        Me.cbUseLogin.AutoSize = True
+        Me.cbUseLogin.Location = New System.Drawing.Point(6, 78)
+        Me.cbUseLogin.Name = "cbUseLogin"
+        Me.cbUseLogin.Size = New System.Drawing.Size(200, 17)
+        Me.cbUseLogin.TabIndex = 22
+        Me.cbUseLogin.Tag = "ignore"
+        Me.cbUseLogin.Text = "Broker requires login (unchecked = anonymous)"
+        Me.cbUseLogin.UseVisualStyleBackColor = True
+        '
+        'lblUser
+        '
+        Me.lblUser.AutoSize = True
+        Me.lblUser.Location = New System.Drawing.Point(4, 100)
+        Me.lblUser.Name = "lblUser"
+        Me.lblUser.Size = New System.Drawing.Size(32, 13)
+        Me.lblUser.TabIndex = 23
+        Me.lblUser.Text = "User:"
+        '
+        'tbUser
+        '
+        Me.tbUser.Enabled = False
+        Me.tbUser.Location = New System.Drawing.Point(40, 97)
+        Me.tbUser.Name = "tbUser"
+        Me.tbUser.Size = New System.Drawing.Size(105, 20)
+        Me.tbUser.TabIndex = 24
+        Me.tbUser.Tag = "ignore"
+        '
+        'lblPassword
+        '
+        Me.lblPassword.AutoSize = True
+        Me.lblPassword.Location = New System.Drawing.Point(160, 100)
+        Me.lblPassword.Name = "lblPassword"
+        Me.lblPassword.Size = New System.Drawing.Size(56, 13)
+        Me.lblPassword.TabIndex = 25
+        Me.lblPassword.Text = "Password:"
+        '
+        'tbPassword
+        '
+        Me.tbPassword.Enabled = False
+        Me.tbPassword.Location = New System.Drawing.Point(220, 97)
+        Me.tbPassword.Name = "tbPassword"
+        Me.tbPassword.Size = New System.Drawing.Size(108, 20)
+        Me.tbPassword.TabIndex = 26
+        Me.tbPassword.Tag = "ignore"
+        Me.tbPassword.UseSystemPasswordChar = True
         '
         'tbPort
         '
@@ -1183,6 +1241,11 @@ Partial Class PluginForm
     Friend WithEvents cbQOS As Windows.Forms.ComboBox
     Friend WithEvents Label17 As Windows.Forms.Label
     Friend WithEvents tbPort As Windows.Forms.TextBox
+    Friend WithEvents cbUseLogin As Windows.Forms.CheckBox
+    Friend WithEvents lblUser As Windows.Forms.Label
+    Friend WithEvents tbUser As Windows.Forms.TextBox
+    Friend WithEvents lblPassword As Windows.Forms.Label
+    Friend WithEvents tbPassword As Windows.Forms.TextBox
     Friend WithEvents timerUpdate As Windows.Forms.Timer
     Friend WithEvents Button1 As Windows.Forms.Button
     Friend WithEvents btnDeleteTest As Windows.Forms.Button

@@ -101,6 +101,11 @@ Public Class PluginForm
         tbPort.Text = My.Settings.Port
         cbAutoConnect.Checked = My.Settings.autoConnect
         chkboxAutoEnable.Checked = My.Settings.autoEnable
+        cbUseLogin.Checked = My.Settings.useLogin
+        tbUser.Text = My.Settings.MqttUser
+        tbPassword.Text = UnprotectPassword(My.Settings.MqttPassword)
+        tbUser.Enabled = cbUseLogin.Checked
+        tbPassword.Enabled = cbUseLogin.Checked
 
         ' ==== Setup buttons/LEDs
 
@@ -360,7 +365,7 @@ Public Class PluginForm
 
                 'Setup the port
                 If tbPort.Text.Length <> 0 Then
-                    BrokerPort = Convert.ToInt16(tbPort.Text)
+                    BrokerPort = Convert.ToInt32(tbPort.Text)
 
                 Else
                     BrokerPort = 1883
@@ -383,7 +388,12 @@ Public Class PluginForm
                     AddHandler client.MqttMsgPublishReceived, AddressOf Client_MqttMsgPublishReceived
                     AddHandler client.ConnectionClosed, AddressOf Client_Disconnect
 
-                    client.Connect(clientId)
+                    If cbUseLogin.Checked AndAlso tbUser.Text.Length <> 0 Then
+                        client.Connect(clientId, tbUser.Text, tbPassword.Text)
+                    Else
+                        ' Anonymous connection
+                        client.Connect(clientId)
+                    End If
 
                     If client.IsConnected Then
                         comboBox1.SelectedIndex = 0
@@ -411,6 +421,32 @@ Public Class PluginForm
         End Try
     End Sub
 
+
+    Private Sub cbUseLogin_CheckedChanged(sender As Object, e As EventArgs) Handles cbUseLogin.CheckedChanged
+        tbUser.Enabled = cbUseLogin.Checked
+        tbPassword.Enabled = cbUseLogin.Checked
+    End Sub
+
+    ' Password is stored per-Windows-user using DPAPI, not as plain text
+    Private Function ProtectPassword(plain As String) As String
+        If String.IsNullOrEmpty(plain) Then Return ""
+        Dim data = System.Security.Cryptography.ProtectedData.Protect(
+            System.Text.Encoding.UTF8.GetBytes(plain), Nothing,
+            System.Security.Cryptography.DataProtectionScope.CurrentUser)
+        Return Convert.ToBase64String(data)
+    End Function
+
+    Private Function UnprotectPassword(stored As String) As String
+        If String.IsNullOrEmpty(stored) Then Return ""
+        Try
+            Dim data = System.Security.Cryptography.ProtectedData.Unprotect(
+                Convert.FromBase64String(stored), Nothing,
+                System.Security.Cryptography.DataProtectionScope.CurrentUser)
+            Return System.Text.Encoding.UTF8.GetString(data)
+        Catch
+            Return ""
+        End Try
+    End Function
 
     Private Sub mybtnConnect(sender As Object, e As EventArgs) Handles btnConnect.Click
 
@@ -1396,6 +1432,9 @@ Public Class PluginForm
         My.Settings.Port = tbPort.Text
         My.Settings.autoConnect = cbAutoConnect.Checked
         My.Settings.autoEnable = chkboxAutoEnable.Checked
+        My.Settings.useLogin = cbUseLogin.Checked
+        My.Settings.MqttUser = tbUser.Text
+        My.Settings.MqttPassword = ProtectPassword(tbPassword.Text)
 
 
         My.Settings.Save()

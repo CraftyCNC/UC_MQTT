@@ -113,6 +113,42 @@ Namespace My
                 Me("autoEnable") = value
             End Set
         End Property
+        
+        <Global.System.Configuration.UserScopedSettingAttribute(),  _
+         Global.System.Diagnostics.DebuggerNonUserCodeAttribute(),  _
+         Global.System.Configuration.DefaultSettingValueAttribute("False")>  _
+        Public Property useLogin() As Boolean
+            Get
+                Return CType(Me("useLogin"),Boolean)
+            End Get
+            Set
+                Me("useLogin") = value
+            End Set
+        End Property
+
+        <Global.System.Configuration.UserScopedSettingAttribute(),  _
+         Global.System.Diagnostics.DebuggerNonUserCodeAttribute(),  _
+         Global.System.Configuration.DefaultSettingValueAttribute("")>  _
+        Public Property MqttUser() As String
+            Get
+                Return CType(Me("MqttUser"),String)
+            End Get
+            Set
+                Me("MqttUser") = value
+            End Set
+        End Property
+
+        <Global.System.Configuration.UserScopedSettingAttribute(),  _
+         Global.System.Diagnostics.DebuggerNonUserCodeAttribute(),  _
+         Global.System.Configuration.DefaultSettingValueAttribute("")>  _
+        Public Property MqttPassword() As String
+            Get
+                Return CType(Me("MqttPassword"),String)
+            End Get
+            Set
+                Me("MqttPassword") = value
+            End Set
+        End Property
     End Class
 End Namespace
 
