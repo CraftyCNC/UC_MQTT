@@ -105,104 +105,38 @@ Public Class UCCNCplugin
 
             running = UC.GetLED(54)  ' The 'RUN' LED is on or off?
 
-            'MyForm.Label9.Text = "lastrun=" & lastrunning
-            'MyForm.Label10.Text = "running=" & running
+            ' Detect end of a G-code run: the RUN LED must have been on for longer than the
+            ' time delay (so very short runs are ignored), then drop. filefinished is raised
+            ' once at that moment and consumed by the form's update timer.
+            If Not lastrunning And running Then ' LED 54 just went from off to on
+                _swenab.Start()
 
-            If MyForm.chkboxAutoEnable.Checked Then
-                'If Not lastrunning And running Then ' LED 54 just went from off to on
-                '    _swenab.Start()
-
-                '    _swdisab.Stop()
-                '    _swdisab.Reset()
-
-
-                '    'MyForm.Doenablemail() ' Enable
-                'End If
-
-                'If incycle And lastrunning And Not running Then ' LED 54 just went from on to off
-                '    _swenab.Stop()
-                '    _swenab.Reset()
-
-                '    _swdisab.Start()
-
-
-                '    filefinished = True ' Enable
-                'End If
-
-
-                'If _swenab.ElapsedMilliseconds > MyForm.nudUpdateRate.Value * 1000 And running Then
-                '    '  MyForm.Doenablemail() ' Enable
-                '    incycle = True
-
-                '    _swenab.Stop()
-                '    _swenab.Reset()
-
-                'End If
-
-                'If _swdisab.ElapsedMilliseconds > MyForm.nudUpdateRate.Value * 1000 And Not running Then
-                '    filefinished = True ' Enable
-                '    _swdisab.Stop()
-                '    _swdisab.Reset()
-                '    incycle = False
-                '    'MyForm.Dodisablemail()
-
-                'End If
-
-
-
-            Else ' if manual set, the only thing to check is if end of program happens
-
-                If Not lastrunning And running Then ' LED 54 just went from off to on
-                    _swenab.Start()
-
-                    _swdisab.Stop()
-                    _swdisab.Reset()
-
-
-                    'MyForm.Doenablemail() ' Enable
-                End If
-
-                If incycle And lastrunning And Not running Then ' LED 54 just went from on to off
-                    _swenab.Stop()
-                    _swenab.Reset()
-
-                    _swdisab.Start()
-
-
-                    filefinished = True ' Enable
-                End If
-
-                If _swenab.ElapsedMilliseconds > MyForm.nudUpdateRate.Value * 1000 And running Then
-                    'MyForm.Doenablemail() ' Enable
-                    incycle = True
-
-                    _swenab.Stop()
-                    _swenab.Reset()
-
-                End If
-
-                If _swdisab.ElapsedMilliseconds > MyForm.nudUpdateRate.Value * 1000 And Not running Then
-                    ' filefinished was already raised when the RUN LED dropped; don't raise it twice
-                    _swdisab.Stop()
-                    _swdisab.Reset()
-                    incycle = False
-
-                End If
-
-                'If lastrunning And Not running Then ' LED 54 just went from on to off
-                '    filefinished = True ' Enable
-                'End If
-
-
-
+                _swdisab.Stop()
+                _swdisab.Reset()
             End If
 
+            If incycle And lastrunning And Not running Then ' LED 54 just went from on to off
+                _swenab.Stop()
+                _swenab.Reset()
 
+                _swdisab.Start()
 
-            'If MyForm.enablemail = True Then
-            '    MyForm.faultcheck()
-            'End If
+                filefinished = True
+            End If
 
+            If _swenab.ElapsedMilliseconds > MyForm.nudUpdateRate.Value * 1000 And running Then
+                incycle = True
+
+                _swenab.Stop()
+                _swenab.Reset()
+            End If
+
+            If _swdisab.ElapsedMilliseconds > MyForm.nudUpdateRate.Value * 1000 And Not running Then
+                ' filefinished was already raised when the RUN LED dropped; don't raise it twice
+                _swdisab.Stop()
+                _swdisab.Reset()
+                incycle = False
+            End If
 
             lastrunning = running
             MyForm.Label8.Text = filefinished

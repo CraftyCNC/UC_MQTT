@@ -503,7 +503,7 @@ Public Class PluginForm
 
         ' ---- Enable / save
         Tip("Turns status publishing on or off. Needs a broker connection. Also toggled by double-clicking the tray icon.", btnEngableToggle)
-        Tip("When checked, publishing is enabled automatically at startup (after connecting).", chkboxAutoEnable)
+        Tip("When checked, status publishing is enabled automatically at startup (after connecting).", chkboxAutoEnable)
         Tip("Saves all settings on this plugin (connection, topics, event selections and messages).", btnSaveSettings)
 
         ' ---- Message Setup tab
