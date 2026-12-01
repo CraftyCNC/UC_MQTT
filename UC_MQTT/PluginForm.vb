@@ -398,9 +398,6 @@ Public Class PluginForm
                     End If
 
                     If client.IsConnected Then
-                        comboBox1.SelectedIndex = 0
-                        ComboBox2.SelectedIndex = 0
-
                         ToolStripStatusLabel1.Text = "Connected to " + "'" + tbBroker.Text + "'"
                     Else
                         ToolStripStatusLabel1.Text = "Disconnected"
@@ -450,6 +447,11 @@ Public Class PluginForm
         End Try
     End Function
 
+    ' QoS level (0-2) from a QoS dropdown; defaults to 0 if nothing is selected
+    Private Function SelectedQos(cb As ComboBox) As Byte
+        Return CByte(Math.Max(0, Math.Min(2, cb.SelectedIndex)))
+    End Function
+
     Private Sub mybtnConnect(sender As Object, e As EventArgs) Handles btnConnect.Click
 
         Connect()
@@ -496,7 +498,7 @@ Public Class PluginForm
 
                 Try
                     Dim Topic() As String = {TextBox3.Text}
-                    Dim Qos() As Byte = {comboBox1.SelectedIndex}
+                    Dim Qos() As Byte = {SelectedQos(ComboBox6)}
                     client.Subscribe(Topic, Qos)
                     ToolStripStatusLabel1.Text = "Subscribe to " + "{" + TextBox3.Text + "}"
 
@@ -523,7 +525,7 @@ Public Class PluginForm
         If (client IsNot Nothing AndAlso client.IsConnected()) Then
             If (tbTestTopic.Text.Length <> 0) Then
                 Try
-                    Dim Qos As Byte = ComboBox2.SelectedIndex
+                    Dim Qos As Byte = SelectedQos(cbQOS)
                     client.Publish(tbTestTopic.Text, Encoding.Default.GetBytes(rtbTestMessage.Text), Qos, False)
                     ToolStripStatusLabel1.Text = "Publish to " + "{" + tbTestTopic.Text + "}"
                 Catch ex As Exception
@@ -547,7 +549,7 @@ Public Class PluginForm
         If (client IsNot Nothing AndAlso client.IsConnected()) Then
             'If (tbMachineTopic.Text.Length <> 0) Then
             Try
-                    Dim Qos As Byte = ComboBox2.SelectedIndex
+                    Dim Qos As Byte = SelectedQos(cbQOS)
                     client.Publish(tbTestTopic.Text, Encoding.Default.GetBytes(""), Qos, False)
                     ToolStripStatusLabel1.Text = "Cleared topic of " + "{" + tbTestTopic.Text + "}"
                 Catch ex As Exception
@@ -710,7 +712,7 @@ Public Class PluginForm
             End If
 
             Try
-                Dim Qos As Byte = CByte(Math.Max(0, cbQOS.SelectedIndex))
+                Dim Qos As Byte = SelectedQos(cbQOS)
                 client.Publish(DCTopic, Encoding.Default.GetBytes("OFF"), Qos, False)
                 ToolStripStatusLabel1.Text = "Publish to " + "{" + DCTopic + "}"
             Catch ex As Exception

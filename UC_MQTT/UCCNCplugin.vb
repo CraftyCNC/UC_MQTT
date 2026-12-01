@@ -182,7 +182,7 @@ Public Class UCCNCplugin
                 End If
 
                 If _swdisab.ElapsedMilliseconds > MyForm.nudUpdateRate.Value * 1000 And Not running Then
-                    filefinished = True ' Enable
+                    ' filefinished was already raised when the RUN LED dropped; don't raise it twice
                     _swdisab.Stop()
                     _swdisab.Reset()
                     incycle = False
