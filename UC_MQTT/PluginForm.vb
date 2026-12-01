@@ -106,6 +106,7 @@ Public Class PluginForm
         cbUseLogin.Checked = My.Settings.useLogin
         tbUser.Text = My.Settings.MqttUser
         tbPassword.Text = UnprotectPassword(My.Settings.MqttPassword)
+        SetupToolTips()
         tbUser.Enabled = cbUseLogin.Checked
         tbPassword.Enabled = cbUseLogin.Checked
 
@@ -452,6 +453,85 @@ Public Class PluginForm
         Return CByte(Math.Max(0, Math.Min(2, cb.SelectedIndex)))
     End Function
 
+#Region "Tool tips"
+
+    Private ReadOnly tips As New ToolTip() With {.AutoPopDelay = 25000, .InitialDelay = 400, .ReshowDelay = 200, .ShowAlways = True}
+
+    Private Sub Tip(text As String, ParamArray controls() As Control)
+        For Each c As Control In controls
+            If c IsNot Nothing Then tips.SetToolTip(c, text)
+        Next
+    End Sub
+
+    Private Sub SetupToolTips()
+        ' ---- Config (broker connection)
+        Tip("Host name or IP address of your MQTT broker (e.g. Mosquitto), such as 192.168.1.50 or homeassistant.local.", Label13, tbBroker)
+        Tip("TCP port of the broker. The standard unencrypted MQTT port is 1883. Leave blank to use 1883.", Label17, tbPort)
+        Tip("Leave unchecked to connect anonymously (no user name or password)." & vbCrLf &
+            "Check it if your broker has allow_anonymous false or a password file configured.", cbUseLogin)
+        Tip("MQTT user name configured on the broker. Only used when 'Broker requires login' is checked.", lblUser, tbUser)
+        Tip("MQTT password for the user. Only used when 'Broker requires login' is checked." & vbCrLf &
+            "It is saved encrypted for the current Windows user and is not written to the plugin XML file.", lblPassword, tbPassword)
+        Tip("Connect to the broker using the settings above.", btnConnect)
+        Tip("Disconnect from the broker.", btnDisconnect)
+
+        ' ---- Entity discovery / dust collector
+        Tip("Name used as the first part of every topic this plugin publishes: <name>/<entity>/state." & vbCrLf &
+            "It is also the device name shown in Home Assistant.", Label5, tbMachineTopic)
+        Tip("Publishes Home Assistant MQTT Discovery messages so the machine's sensors appear automatically in Home Assistant." & vbCrLf &
+            "You must be connected to the broker first.", Button1)
+        Tip("Connect to the broker automatically when UCCNC starts and loads this plugin.", cbAutoConnect)
+        Tip("When checked, the plugin publishes OFF to the topic at right when a G-code run finishes (RUN LED drops)." & vbCrLf &
+            "Uncheck it if you do not want the dust collector command sent. Only sent while connected and Enabled.", cbDCOff)
+        Tip("Topic that receives the dust collector OFF command, for example DustCollector. Payload is the text OFF.", lblDCTopic, tbDCTopic)
+        Tip("Sends the dust collector OFF command right now (even if the end-of-run option is unchecked) to test your wiring/automation.", Button2)
+
+        ' ---- Publish test
+        Tip("Topic to publish the test message to.", Label15, tbTestTopic)
+        Tip("Text payload sent when you click 'Publish Test'.", Label14, rtbTestMessage)
+        Tip("Quality of Service for published messages (also used for all machine status messages):" & vbCrLf &
+            "0 = at most once, 1 = at least once, 2 = exactly once.", Label16, cbQOS)
+        Tip("Publish the test message to the test topic.", btnPublish)
+        Tip("Publishes an empty message to the test topic, which clears any retained message there.", btnDeleteTest)
+
+        ' ---- Subscribe
+        Tip("Topic to listen to. MQTT wildcards work: + matches one level, # matches everything below.", Label10, TextBox3)
+        Tip("Quality of Service requested for the subscription (0, 1 or 2).", Label11, ComboBox6)
+        Tip("Subscribe to the topic. Received messages are listed below.", btnSubscribe)
+        Tip("Clear the received-messages box.", btnClear)
+        Tip("Messages received on subscribed topics appear here.", Label12, RichTextBox2)
+
+        ' ---- Enable / save
+        Tip("Turns status publishing on or off. Needs a broker connection. Also toggled by double-clicking the tray icon.", btnEngableToggle)
+        Tip("When checked, publishing is enabled automatically at startup (after connecting).", chkboxAutoEnable)
+        Tip("Saves all settings on this plugin (connection, topics, event selections and messages).", btnSaveSettings)
+
+        ' ---- Message Setup tab
+        Tip("Publishes the UCCNC E-stop / Reset state as <machine>/estop_status/state (Estop or Cleared).", ChkBoxEstop)
+        Tip("Publishes limit state as <machine>/limit_status/state (Hard Limit, Soft Limit or Cleared).", chkboxLimit)
+        Tip("Publishes run state as <machine>/run_status/state (Running or Idle) and enables the end-of-run trigger.", chkboxCycleDone)
+        Tip("Publishes spindle state as <machine>/spindle_status/state (Running when spindle CW or CCW is on, otherwise Idle).", chkboxSpindle)
+        Tip("Seconds. Sets how often status is published, and how long the cycle must be running (or stopped) before a start/stop is recognised." & vbCrLf &
+            "Larger values filter out very short runs.", Label9, nudUpdateRate)
+        Tip("Opens the help file listing UCCNC LED numbers you can monitor.", btnLEDHelp)
+
+        For i As Integer = 1 To 5
+            Dim n As Integer = i
+            Tip("Enable monitoring of this user-defined UCCNC LED.", FindCtl("CheckBox" & n))
+            Tip("UCCNC LED number to monitor for this row. See the LED codes help file.", FindCtl("comboBox" & n))
+            Tip("Click to choose which LED state (ON or OFF) counts as the trigger for this row.", FindCtl("chkboxLED" & n))
+            Tip("Message text to send when this LED reaches the selected state.", FindCtl("txtboxLED" & n & "Msg"))
+        Next
+    End Sub
+
+    Private Function FindCtl(name As String) As Control
+        Dim found() As Control = Me.Controls.Find(name, True)
+        If found.Length > 0 Then Return found(0)
+        Return Nothing
+    End Function
+
+#End Region
+
     Private Sub mybtnConnect(sender As Object, e As EventArgs) Handles btnConnect.Click
 
         Connect()
@@ -747,7 +827,7 @@ Public Class PluginForm
 
                     messageTopic = deviceName & "/" & entityName & "/state"
 
-                    Dim Qos As Byte = cbQOS.SelectedIndex
+                    Dim Qos As Byte = SelectedQos(cbQOS)
                     client.Publish(messageTopic, Encoding.Default.GetBytes(payload), Qos, False)
                     ToolStripStatusLabel1.Text = "Publish to " + "{" + tbMachineTopic.Text + "}"
                 Catch ex As Exception
