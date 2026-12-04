@@ -44,15 +44,15 @@ Public Class PluginForm
     Private mSubject As String
 
     Private goingtoclose As Boolean = False
-    Private res As DialogResult
+    Private closeDialogResult As DialogResult
 
     Dim client As MqttClient
-    Dim Msg As StringBuilder = New StringBuilder(4096)
-    Dim msgLock As New Object() ' Thread safety for Msg StringBuilder
+    Dim ReceivedMessages As StringBuilder = New StringBuilder(4096)
+    Dim receivedMessagesLock As New Object() ' Thread safety for Msg StringBuilder
 
     Dim deviceName As String = My.Settings.MachineName
-    Dim entityName As String
-    Dim Payload As String
+    Dim sensorName As String
+    Dim statusPayload As String
 
     ' Reconnection state
     Private reconnectTimer As System.Windows.Forms.Timer
@@ -103,8 +103,8 @@ Public Class PluginForm
         Try
             Dim xmlpath As String = Application.StartupPath & "\plugins\UC MQTT.xml"
 
-            Dim FS As New FormSerialisor
-            FS.Deserialise(Me, xmlpath)
+            Dim serializer As New FormSerialisor
+            serializer.Deserialise(Me, xmlpath)
         Catch ex As Exception
             MsgBox("Error loading saved settings from XML file.")
         End Try
@@ -253,11 +253,11 @@ Public Class PluginForm
 
         If goingtoclose = False Then
 
-            res = MessageBox.Show("OK to close, Cancel to minimize to taskbar.", "Close?", MessageBoxButtons.OKCancel, MessageBoxIcon.Information)
+            closeDialogResult = MessageBox.Show("OK to close, Cancel to minimize to taskbar.", "Close?", MessageBoxButtons.OKCancel, MessageBoxIcon.Information)
 
         End If
 
-        If res = DialogResult.Cancel Then
+        If closeDialogResult = DialogResult.Cancel Then
 
             e.Cancel = True
             Me.WindowState = FormWindowState.Minimized
@@ -593,20 +593,20 @@ Public Class PluginForm
     End Sub
 
     Private Sub Client_MqttMsgPublishReceived(ByVal sender As Object, ByVal e As MqttMsgPublishEventArgs)
-        SyncLock msgLock
-            Msg.AppendLine()
-            Msg.Append("[" + TimeOfDay.ToString("h:mm:ss tt") + "] Topic: " + e.Topic.ToString() + ", Len: " + e.Message.Length.ToString() + ", Qos: " + e.QosLevel.ToString())
-            Msg.AppendLine()
-            Msg.Append("Msg : " + Encoding.Default.GetString(e.Message))
-            Msg.AppendLine()
+        SyncLock receivedMessagesLock
+            ReceivedMessages.AppendLine()
+            ReceivedMessages.Append("[" + TimeOfDay.ToString("h:mm:ss tt") + "] Topic: " + e.Topic.ToString() + ", Len: " + e.Message.Length.ToString() + ", Qos: " + e.QosLevel.ToString())
+            ReceivedMessages.AppendLine()
+            ReceivedMessages.Append("Msg : " + Encoding.Default.GetString(e.Message))
+            ReceivedMessages.AppendLine()
         End SyncLock
 
         SetText(GetMessageText())
     End Sub
 
     Private Function GetMessageText() As String
-        SyncLock msgLock
-            Return Msg.ToString()
+        SyncLock receivedMessagesLock
+            Return ReceivedMessages.ToString()
         End SyncLock
     End Function
 
@@ -731,7 +731,7 @@ Public Class PluginForm
         ' Default discovery prefix is "homeassistant"
 
         Dim uniqueId As String = devicename & "_" & entityIdentifier ' "my_custom_device_UCCNC_001"
-        ' Dim entityName As String = "run_status"
+        ' Dim sensorName As String = "run_status"
         ' Dim entityIdentifier As String = "UCCNC_001"
         ' Dim deviceName = "CNC_Router"
         Dim mfg = "CraftyCNC"
@@ -758,6 +758,9 @@ Public Class PluginForm
             .name = entityname,
             .unique_id = uniqueId,
             .state_topic = stateTopic,
+            .device_class = GetDeviceClass(entityname),
+            .unit_of_measurement = GetUnitOfMeasurement(entityname),
+            .icon = GetIcon(entityname),
             .device = New With {
                 .identifiers = "UCMQTT",
                 .name = devicename,
@@ -775,11 +778,58 @@ Public Class PluginForm
 
     End Sub
 
+    ' Helper functions for HA discovery payload
+    Private Function GetDeviceClass(entityname As String) As String
+        Select Case entityname
+            Case "run_time"
+                Return "duration"
+            Case "current_line", "percent_complete"
+                Return "measurement"
+            Case Else
+                Return "" ' No device_class for status sensors
+        End Select
+    End Function
+
+    Private Function GetUnitOfMeasurement(entityname As String) As String
+        Select Case entityname
+            Case "run_time"
+                Return "s"
+            Case "current_line"
+                Return "lines"
+            Case "percent_complete"
+                Return "%"
+            Case Else
+                Return "" ' No unit for status sensors
+        End Select
+    End Function
+
+    Private Function GetIcon(entityname As String) As String
+        Select Case entityname
+            Case "estop_status"
+                Return "mdi:alert-octagon"
+            Case "limit_status"
+                Return "mdi:arrow-collapse"
+            Case "run_status"
+                Return "mdi:play-circle"
+            Case "spindle_status"
+                Return "mdi:cog"
+            Case "run_time"
+                Return "mdi:timer"
+            Case "current_line"
+                Return "mdi:format-list-numbered"
+            Case "percent_complete"
+                Return "mdi:progress-check"
+            Case Else
+                Return "mdi:memory"
+        End Select
+    End Function
+
+
 #End Region
 
     Private Sub Button5_Click(sender As Object, e As EventArgs) Handles btnClear.Click
-        SyncLock msgLock
-            Msg.Clear()
+        SyncLock receivedMessagesLock
+            ReceivedMessages.Clear()
         End SyncLock
         RichTextBox2.Clear()
     End Sub
@@ -860,12 +910,12 @@ Public Class PluginForm
 
         If ChkBoxEstop.Checked Then
 
-            entityName = "estop_status"
+            sensorName = "estop_status"
 
             If UC.GetLED(LED_RESET) Or UC.GetLED(LED_ESTOP) Then ' Check for Estop and Reset
                 Try
 
-                    Payload = "Estop"
+                    statusPayload = "Estop"
 
                 Catch ex As Exception
                     LogError("E-stop check error", ex)
@@ -873,21 +923,21 @@ Public Class PluginForm
 
             Else
 
-                Payload = "Cleared"
+                statusPayload = "Cleared"
 
             End If
 
-            SendMQTT(deviceName, entityName, Payload)
+            SendMQTT(deviceName, sensorName, statusPayload)
 
         End If
 
         If chkboxLimit.Checked Then
-            entityName = "limit_status"
+            sensorName = "limit_status"
 
             If UC.GetLED(LED_HARD_LIMIT) Then ' Check for Hard Limit
                 Try
 
-                    Payload = "Hard Limit"
+                    statusPayload = "Hard Limit"
 
                 Catch ex As Exception
                     LogError("Hard limit check error", ex)
@@ -896,7 +946,7 @@ Public Class PluginForm
             ElseIf UC.GetLED(LED_SOFT_LIMIT) Then
                 Try
 
-                    Payload = "Soft Limit"
+                    statusPayload = "Soft Limit"
                     'UC.AddStatusmessage("UC MQTT Detected Soft Limit")
 
                 Catch ex As Exception
@@ -905,21 +955,21 @@ Public Class PluginForm
 
             Else
 
-                Payload = "Cleared"
+                statusPayload = "Cleared"
 
             End If
 
-            SendMQTT(deviceName, entityName, Payload)
+            SendMQTT(deviceName, sensorName, statusPayload)
 
         End If
 
         If chkboxCycleDone.Checked Then
-            entityName = "run_status"
+            sensorName = "run_status"
 
             If UC.GetLED(LED_RUN) Then ' Check for Run state
                 Try
 
-                    Payload = "Running"
+                    statusPayload = "Running"
 
                 Catch ex As Exception
                     LogError("Cycle done check error", ex)
@@ -927,21 +977,21 @@ Public Class PluginForm
 
             Else
 
-                Payload = "Idle"
+                statusPayload = "Idle"
 
             End If
 
-            SendMQTT(deviceName, entityName, Payload)
+            SendMQTT(deviceName, sensorName, statusPayload)
 
         End If
 
         If chkboxSpindle.Checked Then
-            entityName = "spindle_status"
+            sensorName = "spindle_status"
 
             If UC.GetLED(LED_SPINDLE_CW) Or UC.GetLED(LED_SPINDLE_CCW) Then ' Check for Spindle CW or CCW
                 Try
 
-                    Payload = "Running"
+                    statusPayload = "Running"
 
                 Catch ex As Exception
                     LogError("Spindle check error", ex)
@@ -949,51 +999,51 @@ Public Class PluginForm
 
             Else
 
-                Payload = "Idle"
+                statusPayload = "Idle"
 
             End If
 
-            SendMQTT(deviceName, entityName, Payload)
+            SendMQTT(deviceName, sensorName, statusPayload)
 
         End If
 
         Try
-            entityName = "current_line"
-            Payload = UC.Getcurrentgcodelinenumber.ToString
-            SendMQTT(deviceName, entityName, Payload)
+            sensorName = "current_line"
+            statusPayload = UC.Getcurrentgcodelinenumber.ToString
+            SendMQTT(deviceName, sensorName, statusPayload)
 
             Dim pctcomplete As String
             If UC.GetLED(LED_RUN) Then ' Check for Run state (same LED as run_status)
-                entityName = "percent_complete"
+                sensorName = "percent_complete"
                 Dim curline As Integer = Convert.ToInt32(UC.Getcurrentgcodelinenumber)
                 Dim totallines As Integer = Convert.ToInt32(UC.Getfield(True, FIELD_TOTAL_LINES)) ' total object field from job status page
 
                 If totallines <> 0 Then
                     pctcomplete = fn(curline / totallines * 100)
-                    Payload = FormatNumber(pctcomplete, 2).ToString
+                    statusPayload = FormatNumber(pctcomplete, 2).ToString
 
                 Else
                     pctcomplete = "NA"
-                    Payload = pctcomplete
+                    statusPayload = pctcomplete
 
                 End If
             Else
                 pctcomplete = "NA"
-                Payload = pctcomplete
+                statusPayload = pctcomplete
 
             End If
-            SendMQTT(deviceName, entityName, Payload)
+            SendMQTT(deviceName, sensorName, statusPayload)
 
         Catch ex As Exception
             LogError("Current line/percent complete error", ex)
         End Try
 
         Try
-            entityName = "run_time"
+            sensorName = "run_time"
 
-            Payload = (UC.Getfield(True, FIELD_RUN_TIME)) ' Time field
+            statusPayload = (UC.Getfield(True, FIELD_RUN_TIME)) ' Time field
 
-            SendMQTT(deviceName, entityName, Payload)
+            SendMQTT(deviceName, sensorName, statusPayload)
         Catch ex As Exception
             LogError("Run time error", ex)
         End Try
@@ -1288,9 +1338,9 @@ Public Class PluginForm
 
         Try
             Dim xmlpath As String = Application.StartupPath & "\plugins\UC MQTT.xml"
-            Dim FS As New FormSerialisor
+            Dim serializer As New FormSerialisor
 
-            FS.Serialise(Me, xmlpath)
+            serializer.Serialise(Me, xmlpath)
 
         Catch ex As Exception
             MsgBox("Error saving settings to XML file.")
