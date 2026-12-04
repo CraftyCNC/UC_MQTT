@@ -90,7 +90,8 @@ Private goingtoclose As Boolean = False
             Dim serializer As New FormSerialisor
             serializer.Deserialise(Me, xmlpath)
         Catch ex As Exception
-            MsgBox("Error loading saved settings from XML file.")
+            ' No modal dialog at startup; the error is logged for debugging
+            LogError("XML settings load error", ex)
         End Try
 
         tbBroker.Text = My.Settings.Broker
@@ -389,8 +390,9 @@ Private goingtoclose As Boolean = False
             End If
 
         Catch ex As Exception
-            ToolStripStatusLabel1.Text = "Error"
-            MsgBox(ex.Message(), MsgBoxStyle.Critical)
+            ' No modal dialog here: Connect() also runs on every auto-reconnect attempt,
+            ' and a modal dialog would block the UI thread and the reconnect timer
+            ToolStripStatusLabel1.Text = "Connection error: " & ex.Message
             LogError("MQTT connection error", ex)
         End Try
     End Sub
@@ -615,7 +617,7 @@ Private goingtoclose As Boolean = False
             ReceivedMessages.AppendLine()
             ReceivedMessages.Append("[" + TimeOfDay.ToString("h:mm:ss tt") + "] Topic: " + e.Topic.ToString() + ", Len: " + e.Message.Length.ToString() + ", Qos: " + e.QosLevel.ToString())
             ReceivedMessages.AppendLine()
-            ReceivedMessages.Append("Msg : " + Encoding.Default.GetString(e.Message))
+            ReceivedMessages.Append("Msg : " + Encoding.UTF8.GetString(e.Message))
             ReceivedMessages.AppendLine()
         End SyncLock
 
@@ -651,10 +653,8 @@ Private goingtoclose As Boolean = False
                     ToolStripStatusLabel1.Text = "Subscribe to " + "{" + TextBox3.Text + "}"
 
                 Catch ex As Exception
-                    ToolStripStatusLabel1.Text = "Error"
+                    ToolStripStatusLabel1.Text = "Subscribe error: " & ex.Message
                     LogError("Subscribe error", ex)
-                    MsgBox(ex.Message, MsgBoxStyle.Critical)
-
                 End Try
 
             Else
@@ -672,12 +672,11 @@ Private goingtoclose As Boolean = False
             If (tbTestTopic.Text.Length <> 0) Then
                 Try
                     Dim Qos As Byte = SelectedQos(cbQOS)
-                    client.Publish(tbTestTopic.Text, Encoding.Default.GetBytes(rtbTestMessage.Text), Qos, False)
+                    client.Publish(tbTestTopic.Text, Encoding.UTF8.GetBytes(rtbTestMessage.Text), Qos, False)
                     ToolStripStatusLabel1.Text = "Publish to " + "{" + tbTestTopic.Text + "}"
                 Catch ex As Exception
-                    ToolStripStatusLabel1.Text = "Error"
+                    ToolStripStatusLabel1.Text = "Publish error: " & ex.Message
                     LogError("Publish test error", ex)
-                    MsgBox(ex.Message, MsgBoxStyle.Critical)
                 End Try
 
             Else
@@ -695,12 +694,11 @@ Private goingtoclose As Boolean = False
             'If (tbMachineTopic.Text.Length <> 0) Then
             Try
                     Dim Qos As Byte = SelectedQos(cbQOS)
-                    client.Publish(tbTestTopic.Text, Encoding.Default.GetBytes(""), Qos, False)
+                    client.Publish(tbTestTopic.Text, Encoding.UTF8.GetBytes(""), Qos, False)
                     ToolStripStatusLabel1.Text = "Cleared topic of " + "{" + tbTestTopic.Text + "}"
                 Catch ex As Exception
-                    ToolStripStatusLabel1.Text = "Error"
+                    ToolStripStatusLabel1.Text = "Clear topic error: " & ex.Message
                     LogError("Clear test topic error", ex)
-                    MsgBox(ex.Message, MsgBoxStyle.Critical)
                 End Try
 
             'Else
@@ -717,14 +715,15 @@ Private goingtoclose As Boolean = False
 
     Private Sub SetupDiscoveryForAll()
 
-        If tbMachineTopic.Text <> "" Then
-            deviceName = tbMachineTopic.Text
+        If tbMachineTopic.Text.Trim() <> "" Then
+            deviceName = tbMachineTopic.Text.Trim()
             My.Settings.MachineName = deviceName
             My.Settings.Save()
+        End If
 
-            MsgBox("Updated Device ID to: " & deviceName.ToString)
-        Else
-            MsgBox("Device ID is: " & deviceName.ToString)
+        If deviceName.Length = 0 Then
+            ToolStripStatusLabel1.Text = "Set a machine name before publishing discovery"
+            Return
         End If
 
         Dim entityList As New List(Of String) From {"estop_status", "limit_status", "run_status", "spindle_status", "run_time", "current_line", "percent_complete"}
@@ -732,6 +731,8 @@ Private goingtoclose As Boolean = False
         For Each entity In entityList
             PublishDiscoveryMessage(deviceName, entity, entity)
         Next
+
+        ToolStripStatusLabel1.Text = $"Discovery published for {entityList.Count} entities as '{deviceName}'"
 
     End Sub
 
@@ -741,58 +742,66 @@ Private goingtoclose As Boolean = False
         ' Default discovery prefix is "homeassistant"
 
         Dim uniqueId As String = devicename & "_" & entityIdentifier
-        Dim mfg = "CraftyCNC"
 
         Dim discoveryTopic As String = "homeassistant/sensor/" & devicename & "/" & entityname & "/config"
         Dim stateTopic As String = devicename & "/" & entityname & "/state"
 
-' Create the discovery payload as a JSON string
-        Dim discoveryPayload As New With {
-            .name = entityname,
-            .unique_id = uniqueId,
-            .state_topic = stateTopic,
-            .device_class = GetDeviceClass(entityname),
-            .unit_of_measurement = GetUnitOfMeasurement(entityname),
-            .icon = GetIcon(entityname),
-            .device = New With {
-                .identifiers = "UCMQTT",
-                .name = devicename,
-                .manufacturer = mfg
-            }
+        ' Build the payload as a dictionary so empty/absent values can be omitted:
+        ' Home Assistant rejects empty strings for device_class/unit_of_measurement
+        Dim payload As New Dictionary(Of String, Object) From {
+            {"name", entityname},
+            {"unique_id", uniqueId},
+            {"state_topic", stateTopic},
+            {"icon", GetIcon(entityname)},
+            {"device", New Dictionary(Of String, Object) From {
+                {"identifiers", New String() {devicename}},
+                {"name", devicename},
+                {"manufacturer", "CraftyCNC"},
+                {"model", "UC_MQTT"}
+            }}
         }
 
-        Dim jsonPayload As String = Newtonsoft.Json.JsonConvert.SerializeObject(discoveryPayload)
+        Dim deviceClass As String = GetDeviceClass(entityname)
+        If deviceClass.Length > 0 Then payload("device_class") = deviceClass
+        Dim unit As String = GetUnitOfMeasurement(entityname)
+        If unit.Length > 0 Then payload("unit_of_measurement") = unit
+
+        Dim jsonPayload As String = Newtonsoft.Json.JsonConvert.SerializeObject(payload)
         Dim payloadBytes As Byte() = Encoding.UTF8.GetBytes(jsonPayload)
 
-        ' Publish the message with the RETAIN flag set to True
-        client.Publish(discoveryTopic, payloadBytes, MqttMsgBase.QOS_LEVEL_AT_LEAST_ONCE, True)
-        ToolStripStatusLabel1.Text = ($"Published discovery message To topic: {discoveryTopic}")
-
+        Try
+            ' Publish the message with the RETAIN flag set to True
+            client.Publish(discoveryTopic, payloadBytes, MqttMsgBase.QOS_LEVEL_AT_LEAST_ONCE, True)
+            ToolStripStatusLabel1.Text = ($"Published discovery message to topic: {discoveryTopic}")
+        Catch ex As Exception
+            ' One failed entity must not abort the remaining ones
+            ToolStripStatusLabel1.Text = $"Discovery publish failed for {entityname}: {ex.Message}"
+            LogError($"Discovery publish error ({discoveryTopic})", ex)
+        End Try
 
     End Sub
 
-    ' Helper functions for HA discovery payload
+    ' Helper functions for HA discovery payload.
+    ' Return "" when the key should be omitted from the discovery config.
+    ' Note: run_time has no device_class/unit because UCCNC field 898 (Worktimer)
+    ' delivers a formatted time string, not a number of seconds.
     Private Function GetDeviceClass(entityname As String) As String
         Select Case entityname
-            Case "run_time"
-                Return "duration"
             Case "current_line", "percent_complete"
                 Return "measurement"
             Case Else
-                Return "" ' No device_class for status sensors
+                Return ""
         End Select
     End Function
 
     Private Function GetUnitOfMeasurement(entityname As String) As String
         Select Case entityname
-            Case "run_time"
-                Return "s"
             Case "current_line"
                 Return "lines"
             Case "percent_complete"
                 Return "%"
             Case Else
-                Return "" ' No unit for status sensors
+                Return ""
         End Select
     End Function
 
@@ -854,12 +863,12 @@ Private goingtoclose As Boolean = False
 
             Try
                 Dim Qos As Byte = SelectedQos(cbQOS)
-                client.Publish(DCTopic, Encoding.Default.GetBytes("OFF"), Qos, False)
+                client.Publish(DCTopic, Encoding.UTF8.GetBytes("OFF"), Qos, False)
                 ToolStripStatusLabel1.Text = "Publish to " + "{" + DCTopic + "}"
             Catch ex As Exception
-                ToolStripStatusLabel1.Text = "Error"
+                ' No modal dialog: this also runs automatically from timerUpdate_Tick
+                ToolStripStatusLabel1.Text = "Dust collector OFF failed: " & ex.Message
                 LogError("Dust collector OFF command failed", ex)
-                MsgBox(ex.Message, MsgBoxStyle.Critical)
             End Try
 
         Else
@@ -877,7 +886,7 @@ Private goingtoclose As Boolean = False
                 Try
 
                     Dim Qos As Byte = SelectedQos(cbQOS)
-                    client.Publish(messageTopic, Encoding.Default.GetBytes(payload), Qos, False)
+                    client.Publish(messageTopic, Encoding.UTF8.GetBytes(payload), Qos, False)
                     ToolStripStatusLabel1.Text = "Publish to " + "{" + tbMachineTopic.Text + "}"
                 Catch ex As Exception
                     ToolStripStatusLabel1.Text = "Error Sending Message"
@@ -1163,11 +1172,13 @@ Private goingtoclose As Boolean = False
             serializer.Serialise(Me, xmlpath)
 
         Catch ex As Exception
-            MsgBox("Error saving settings to XML file.")
-
+            ToolStripStatusLabel1.Text = "Error saving settings to XML file"
+            LogError("XML settings save error", ex)
         End Try
 
         My.Settings.MachineName = tbMachineTopic.Text
+        ' Keep the publishing topic prefix in sync so status topics follow a machine rename
+        deviceName = tbMachineTopic.Text.Trim()
         My.Settings.Broker = tbBroker.Text
         My.Settings.Port = tbPort.Text
         My.Settings.autoConnect = cbAutoConnect.Checked
@@ -1243,15 +1254,17 @@ End Class
 
 Public Class FormSerialisor
     Sub Serialise(ByVal c As Control, ByVal XmlFileName As String)
-        Dim xmlSerialisedForm As XmlTextWriter = New XmlTextWriter(XmlFileName, System.Text.Encoding.[Default])
-        xmlSerialisedForm.Formatting = Formatting.Indented
-        xmlSerialisedForm.WriteStartDocument()
-        xmlSerialisedForm.WriteStartElement("ChildForm")
-        AddChildControls(xmlSerialisedForm, c)
-        xmlSerialisedForm.WriteEndElement()
-        xmlSerialisedForm.WriteEndDocument()
-        xmlSerialisedForm.Flush()
-        xmlSerialisedForm.Close()
+        ' Using ensures the writer is closed even if writing throws, so a failed
+        ' save can't leave a leaked handle or a half-written file behind
+        Using xmlSerialisedForm As New XmlTextWriter(XmlFileName, System.Text.Encoding.UTF8)
+            xmlSerialisedForm.Formatting = Formatting.Indented
+            xmlSerialisedForm.WriteStartDocument()
+            xmlSerialisedForm.WriteStartElement("ChildForm")
+            AddChildControls(xmlSerialisedForm, c)
+            xmlSerialisedForm.WriteEndElement()
+            xmlSerialisedForm.WriteEndDocument()
+            xmlSerialisedForm.Flush()
+        End Using
     End Sub
 
     Private Sub AddChildControls(ByVal xmlSerialisedForm As XmlTextWriter, ByVal c As Control)
@@ -1334,7 +1347,9 @@ Public Class FormSerialisor
         Dim ctrl As Control() = currentCtrl.Controls.Find(controlName, True)
 
         If ctrl.Length = 0 Then
-            MessageBox.Show($"Can't find control: {controlName}")
+            ' Log instead of showing a dialog: this runs during form Load,
+            ' and a corrupt XML file would otherwise pop modal dialogs at startup
+            LogDeserialiseWarning($"Can't find control: {controlName}")
         Else
             Dim ctrlToSet As Control = GetImmediateChildControl(ctrl, currentCtrl)
 
@@ -1373,12 +1388,22 @@ Public Class FormSerialisor
                         Next
                     End If
                 Else
-                    MessageBox.Show($"Wrong type for control {controlName}: expected {controlType}, got {ctrlToSet.GetType().ToString()}")
+                    LogDeserialiseWarning($"Wrong type for control {controlName}: expected {controlType}, got {ctrlToSet.GetType().ToString()}")
                 End If
             Else
-                MessageBox.Show($"Can't find immediate child control for {controlName}")
+                LogDeserialiseWarning($"Can't find immediate child control for {controlName}")
             End If
         End If
+    End Sub
+
+    Private Sub LogDeserialiseWarning(message As String)
+        Try
+            Dim logPath As String = Application.StartupPath & "\UC_MQTT_error.log"
+            Dim logEntry As String = $"{DateTime.Now:yyyy-MM-dd HH:mm:ss} [Deserialise] {message}{Environment.NewLine}"
+            System.IO.File.AppendAllText(logPath, logEntry)
+        Catch
+            ' If logging fails, don't crash the plugin
+        End Try
     End Sub
 
     Private Function GetImmediateChildControl(ByVal ctrl As Control(), ByVal currentCtrl As Control) As Control
@@ -1386,7 +1411,9 @@ Public Class FormSerialisor
 
         For i As Integer = 0 To ctrl.Length - 1
 
-            If (ctrl(i).Parent.Name = currentCtrl.Name) OrElse (TypeOf currentCtrl Is SplitContainer AndAlso ctrl(i).Parent.Parent.Name = currentCtrl.Name) Then
+            If ctrl(i).Parent Is Nothing Then Continue For
+
+            If (ctrl(i).Parent.Name = currentCtrl.Name) OrElse (TypeOf currentCtrl Is SplitContainer AndAlso ctrl(i).Parent.Parent IsNot Nothing AndAlso ctrl(i).Parent.Parent.Name = currentCtrl.Name) Then
                 c = ctrl(i)
                 Exit For
             End If

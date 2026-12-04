@@ -375,6 +375,7 @@ Partial Class PluginForm
         Me.ComboBox6.DropDownStyle = System.Windows.Forms.ComboBoxStyle.DropDownList
         Me.ComboBox6.FormattingEnabled = True
         Me.ComboBox6.Items.AddRange(New Object() {"At most once (0)", "At least once (1)", "Exactly once (2)"})
+        Me.ComboBox6.SelectedIndex = 0
         Me.ComboBox6.Location = New System.Drawing.Point(7, 79)
         Me.ComboBox6.Margin = New System.Windows.Forms.Padding(2)
         Me.ComboBox6.Name = "ComboBox6"
@@ -631,6 +632,7 @@ Partial Class PluginForm
         Me.cbQOS.DropDownStyle = System.Windows.Forms.ComboBoxStyle.DropDownList
         Me.cbQOS.FormattingEnabled = True
         Me.cbQOS.Items.AddRange(New Object() {"At most once (0)", "At least once (1)", "Exactly once (2)"})
+        Me.cbQOS.SelectedIndex = 0
         Me.cbQOS.Location = New System.Drawing.Point(4, 89)
         Me.cbQOS.Margin = New System.Windows.Forms.Padding(2)
         Me.cbQOS.Name = "cbQOS"
