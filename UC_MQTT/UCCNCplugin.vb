@@ -23,7 +23,23 @@ Public Class UCCNCplugin
 
     Public running As Boolean
     Public lastrunning As Boolean = False
-    Public filefinished As Boolean = False
+    
+    ' Thread-safe filefinished flag
+    Private _filefinished As Boolean = False
+    Private _filefinishedLock As New Object()
+    
+    Public Property filefinished As Boolean
+        Get
+            SyncLock _filefinishedLock
+                Return _filefinished
+            End SyncLock
+        End Get
+        Set(value As Boolean)
+            SyncLock _filefinishedLock
+                _filefinished = value
+            End SyncLock
+        End Set
+    End Property
 
     Private _swenab As New Stopwatch
     Private _swdisab As New Stopwatch
@@ -139,9 +155,9 @@ Public Class UCCNCplugin
             End If
 
             lastrunning = running
-            MyForm.Label8.Text = filefinished
         Catch ex As Exception
-
+            ' Log the error but don't crash the plugin
+            MyForm.LogError("Loop_event error", ex)
         End Try
         LoopWorking = False
         ' Console.WriteLine("" + Convert.ToInt32("A"))

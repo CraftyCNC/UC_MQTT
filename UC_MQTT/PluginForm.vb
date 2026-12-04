@@ -51,10 +51,17 @@ Public Class PluginForm
 
     Dim client As MqttClient
     Dim Msg As StringBuilder = New StringBuilder(4096)
+    Dim msgLock As New Object() ' Thread safety for Msg StringBuilder
 
     Dim deviceName As String = My.Settings.MachineName
     Dim entityName As String
     Dim Payload As String
+
+    ' Reconnection state
+    Private reconnectTimer As System.Windows.Forms.Timer
+    Private reconnectAttempts As Integer = 0
+    Private Const MAX_RECONNECT_ATTEMPTS As Integer = 10
+    Private Const BASE_RECONNECT_DELAY_MS As Integer = 1000
 
 
 #End Region
@@ -369,22 +376,13 @@ Public Class PluginForm
                 'Setup the port
                 If tbPort.Text.Length <> 0 Then
                     BrokerPort = Convert.ToInt32(tbPort.Text)
-
                 Else
                     BrokerPort = 1883
                 End If
 
                 Try
-
-                    ' // Specify a custom port (e.g., 1884 instead of the default 1883)
-                    ' MqttClient client = New MqttClient(IPAddress.Parse("192.168.1.100"), 1884, False, null, null, MqttSslProtocols.None); 
-
-                    '// Or if using a hostname
-                    '// MqttClient client = New MqttClient("your.mqtt.broker.com", 1884, false, null, null, MqttSslProtocols.None);
-
                     ' The hostname constructor also accepts an IP address string
                     client = New MqttClient(BrokerAddress, BrokerPort, False, Nothing, Nothing, MqttSslProtocols.None)
-
 
                     Dim clientId As String = Guid.NewGuid().ToString()
 
@@ -400,24 +398,24 @@ Public Class PluginForm
 
                     If client.IsConnected Then
                         ToolStripStatusLabel1.Text = "Connected to " + "'" + tbBroker.Text + "'"
+                        reconnectAttempts = 0 ' Reset reconnect counter on successful connection
+                        LogInfo($"Connected to broker {BrokerAddress}:{BrokerPort}")
                     Else
                         ToolStripStatusLabel1.Text = "Disconnected"
+                        LogError("Connection failed", New Exception("Client not connected after Connect() call"))
                     End If
 
                 Catch ex As Exception
-
                     ToolStripStatusLabel1.Text = "Error"
                     MsgBox(ex.Message(), MsgBoxStyle.Critical)
+                    LogError("MQTT connection error", ex)
                 End Try
             Else
-
                 ToolStripStatusLabel1.Text = "Please enter a valid Broker IP address or Hostname, verify the port"
-
             End If
         Catch ex As Exception
-
-        Finally
-
+            ToolStripStatusLabel1.Text = "Error"
+            LogError("Connect method error", ex)
         End Try
     End Sub
 
@@ -452,6 +450,28 @@ Public Class PluginForm
     Private Function SelectedQos(cb As ComboBox) As Byte
         Return CByte(Math.Max(0, Math.Min(2, cb.SelectedIndex)))
     End Function
+
+    ' Log errors to a file for debugging
+    Private Sub LogError(context As String, ex As Exception)
+        Try
+            Dim logPath As String = Application.StartupPath & "\UC_MQTT_error.log"
+            Dim logEntry As String = $"{DateTime.Now:yyyy-MM-dd HH:mm:ss} [{context}] {ex.GetType().Name}: {ex.Message}{Environment.NewLine}{ex.StackTrace}{Environment.NewLine}{Environment.NewLine}"
+            System.IO.File.AppendAllText(logPath, logEntry)
+        Catch
+            ' If logging fails, don't crash the plugin
+        End Try
+    End Sub
+
+    ' Log general info messages
+    Private Sub LogInfo(message As String)
+        Try
+            Dim logPath As String = Application.StartupPath & "\UC_MQTT_info.log"
+            Dim logEntry As String = $"{DateTime.Now:yyyy-MM-dd HH:mm:ss} {message}{Environment.NewLine}"
+            System.IO.File.AppendAllText(logPath, logEntry)
+        Catch
+            ' If logging fails, don't crash the plugin
+        End Try
+    End Sub
 
 #Region "Tool tips"
 
@@ -547,18 +567,63 @@ Public Class PluginForm
     End Sub
     Private Sub Client_Disconnect(sender As Object, e As EventArgs)
         ToolStripStatusLabel1.Text = "Connection Lost"
+        
+        ' Attempt to reconnect if not already trying
+        If reconnectAttempts < MAX_RECONNECT_ATTEMPTS Then
+            ScheduleReconnect()
+        Else
+            ToolStripStatusLabel1.Text = "Connection lost - max reconnect attempts reached"
+        End If
+    End Sub
+
+    Private Sub ScheduleReconnect()
+        reconnectAttempts += 1
+        
+        ' Exponential backoff: 1s, 2s, 4s, 8s, 16s, 32s, 64s, 128s, 256s, 512s
+        Dim delayMs As Integer = BASE_RECONNECT_DELAY_MS * CInt(Math.Pow(2, reconnectAttempts - 1))
+        
+        ToolStripStatusLabel1.Text = $"Connection lost - reconnecting in {delayMs / 1000}s (attempt {reconnectAttempts}/{MAX_RECONNECT_ATTEMPTS})"
+        
+        reconnectTimer = New System.Windows.Forms.Timer()
+        reconnectTimer.Interval = delayMs
+        AddHandler reconnectTimer.Tick, AddressOf ReconnectTimer_Tick
+        reconnectTimer.Start()
+    End Sub
+
+    Private Sub ReconnectTimer_Tick(sender As Object, e As EventArgs)
+        reconnectTimer.Stop()
+        reconnectTimer.Dispose()
+        reconnectTimer = Nothing
+        
+        Try
+            Connect()
+            If client IsNot Nothing AndAlso client.IsConnected() Then
+                reconnectAttempts = 0 ' Reset on successful connection
+                ToolStripStatusLabel1.Text = "Reconnected successfully"
+            End If
+        Catch ex As Exception
+            ' Connection failed, will be rescheduled by Client_Disconnect if needed
+            LogError("Reconnection attempt failed", ex)
+        End Try
     End Sub
 
     Private Sub Client_MqttMsgPublishReceived(ByVal sender As Object, ByVal e As MqttMsgPublishEventArgs)
-        Msg.AppendLine()
-        Msg.Append("[" + TimeOfDay.ToString("h:mm:ss tt") + "] Topic: " + e.Topic.ToString() + ", Len: " + e.Message.Length.ToString() + ", Qos: " + e.QosLevel.ToString())
-        Msg.AppendLine()
-        Msg.Append("Msg : " + Encoding.Default.GetString(e.Message))
-        Msg.AppendLine()
+        SyncLock msgLock
+            Msg.AppendLine()
+            Msg.Append("[" + TimeOfDay.ToString("h:mm:ss tt") + "] Topic: " + e.Topic.ToString() + ", Len: " + e.Message.Length.ToString() + ", Qos: " + e.QosLevel.ToString())
+            Msg.AppendLine()
+            Msg.Append("Msg : " + Encoding.Default.GetString(e.Message))
+            Msg.AppendLine()
+        End SyncLock
 
-        SetText(Msg.ToString)
-
+        SetText(GetMessageText())
     End Sub
+
+    Private Function GetMessageText() As String
+        SyncLock msgLock
+            Return Msg.ToString()
+        End SyncLock
+    End Function
 
     Delegate Sub SetTextCallback(newString As String)
     Private Sub SetText(ByVal newString As String)
@@ -584,6 +649,7 @@ Public Class PluginForm
 
                 Catch ex As Exception
                     ToolStripStatusLabel1.Text = "Error"
+                    LogError("Subscribe error", ex)
                     MsgBox(ex.Message, MsgBoxStyle.Critical)
 
                 End Try
@@ -610,6 +676,7 @@ Public Class PluginForm
                     ToolStripStatusLabel1.Text = "Publish to " + "{" + tbTestTopic.Text + "}"
                 Catch ex As Exception
                     ToolStripStatusLabel1.Text = "Error"
+                    LogError("Publish test error", ex)
                     MsgBox(ex.Message, MsgBoxStyle.Critical)
                 End Try
 
@@ -634,6 +701,7 @@ Public Class PluginForm
                     ToolStripStatusLabel1.Text = "Cleared topic of " + "{" + tbTestTopic.Text + "}"
                 Catch ex As Exception
                     ToolStripStatusLabel1.Text = "Error"
+                    LogError("Clear test topic error", ex)
                     MsgBox(ex.Message, MsgBoxStyle.Critical)
                 End Try
 
@@ -756,7 +824,9 @@ Public Class PluginForm
 
 
     Private Sub Button5_Click(sender As Object, e As EventArgs) Handles btnClear.Click
-        Msg.Clear()
+        SyncLock msgLock
+            Msg.Clear()
+        End SyncLock
         RichTextBox2.Clear()
     End Sub
 
@@ -832,7 +902,7 @@ Public Class PluginForm
                     ToolStripStatusLabel1.Text = "Publish to " + "{" + tbMachineTopic.Text + "}"
                 Catch ex As Exception
                     ToolStripStatusLabel1.Text = "Error Sending Message"
-                    MsgBox(ex.Message, MsgBoxStyle.Critical)
+                    LogError($"Publish error ({messageTopic})", ex)
                 End Try
 
 
@@ -862,7 +932,7 @@ Public Class PluginForm
                     ' UC.AddStatusmessage("UC MQTT Detected EStop Fault!!")
 
                 Catch ex As Exception
-
+                    LogError("E-stop check error", ex)
                 End Try
 
             Else
@@ -889,7 +959,7 @@ Public Class PluginForm
                     ' UC.AddStatusmessage("UC MQTT Detected Hard Limit")
 
                 Catch ex As Exception
-
+                    LogError("Hard limit check error", ex)
                 End Try
 
             ElseIf UC.GetLED(268) Then
@@ -899,7 +969,7 @@ Public Class PluginForm
                     'UC.AddStatusmessage("UC MQTT Detected Soft Limit")
 
                 Catch ex As Exception
-
+                    LogError("Soft limit check error", ex)
                 End Try
 
             Else
@@ -926,7 +996,7 @@ Public Class PluginForm
                     ' UC.AddStatusmessage("UC MQTT Detected Hard Limit")
 
                 Catch ex As Exception
-
+                    LogError("Cycle done check error", ex)
                 End Try
 
             Else
@@ -951,7 +1021,7 @@ Public Class PluginForm
                     'UC.AddStatusmessage("UC MQTT Detected Hard Limit")
 
                 Catch ex As Exception
-
+                    LogError("Spindle check error", ex)
                 End Try
 
             Else
@@ -1001,7 +1071,7 @@ Public Class PluginForm
 
 
         Catch ex As Exception
-
+            LogError("Current line/percent complete error", ex)
         End Try
 
 
@@ -1012,7 +1082,7 @@ Public Class PluginForm
 
             SendMQTT(deviceName, entityName, Payload)
         Catch ex As Exception
-
+            LogError("Run time error", ex)
         End Try
 
 

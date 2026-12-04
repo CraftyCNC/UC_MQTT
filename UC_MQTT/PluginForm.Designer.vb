@@ -1,9 +1,9 @@
-﻿<Global.Microsoft.VisualBasic.CompilerServices.DesignerGenerated()> _
+﻿<Global.Microsoft.VisualBasic.CompilerServices.DesignerGenerated()>
 Partial Class PluginForm
     Inherits System.Windows.Forms.Form
 
     'Form overrides dispose to clean up the component list.
-    <System.Diagnostics.DebuggerNonUserCode()> _
+    <System.Diagnostics.DebuggerNonUserCode()>
     Protected Overrides Sub Dispose(ByVal disposing As Boolean)
         Try
             If disposing AndAlso components IsNot Nothing Then
@@ -20,7 +20,7 @@ Partial Class PluginForm
     'NOTE: The following procedure is required by the Windows Form Designer
     'It can be modified using the Windows Form Designer.  
     'Do not modify it using the code editor.
-    <System.Diagnostics.DebuggerStepThrough()> _
+    <System.Diagnostics.DebuggerStepThrough()>
     Private Sub InitializeComponent()
         Me.components = New System.ComponentModel.Container()
         Dim resources As System.ComponentModel.ComponentResourceManager = New System.ComponentModel.ComponentResourceManager(GetType(PluginForm))
@@ -31,11 +31,15 @@ Partial Class PluginForm
         Me.chkboxAutoEnable = New System.Windows.Forms.CheckBox()
         Me.btnEngableToggle = New System.Windows.Forms.Button()
         Me.Panel1 = New System.Windows.Forms.Panel()
+        Me.Button2 = New System.Windows.Forms.Button()
         Me.GroupBox4 = New System.Windows.Forms.GroupBox()
         Me.Label5 = New System.Windows.Forms.Label()
         Me.Button1 = New System.Windows.Forms.Button()
         Me.cbAutoConnect = New System.Windows.Forms.CheckBox()
         Me.tbMachineTopic = New System.Windows.Forms.TextBox()
+        Me.cbDCOff = New System.Windows.Forms.CheckBox()
+        Me.lblDCTopic = New System.Windows.Forms.Label()
+        Me.tbDCTopic = New System.Windows.Forms.TextBox()
         Me.GroupBox3 = New System.Windows.Forms.GroupBox()
         Me.btnClear = New System.Windows.Forms.Button()
         Me.Label10 = New System.Windows.Forms.Label()
@@ -46,15 +50,12 @@ Partial Class PluginForm
         Me.Label12 = New System.Windows.Forms.Label()
         Me.RichTextBox2 = New System.Windows.Forms.RichTextBox()
         Me.GroupBox2 = New System.Windows.Forms.GroupBox()
-        Me.tbPort = New System.Windows.Forms.TextBox()
-        Me.cbDCOff = New System.Windows.Forms.CheckBox()
-        Me.lblDCTopic = New System.Windows.Forms.Label()
-        Me.tbDCTopic = New System.Windows.Forms.TextBox()
         Me.cbUseLogin = New System.Windows.Forms.CheckBox()
         Me.lblUser = New System.Windows.Forms.Label()
         Me.tbUser = New System.Windows.Forms.TextBox()
         Me.lblPassword = New System.Windows.Forms.Label()
         Me.tbPassword = New System.Windows.Forms.TextBox()
+        Me.tbPort = New System.Windows.Forms.TextBox()
         Me.Label17 = New System.Windows.Forms.Label()
         Me.Label13 = New System.Windows.Forms.Label()
         Me.tbBroker = New System.Windows.Forms.TextBox()
@@ -119,8 +120,6 @@ Partial Class PluginForm
         Me.DisableToolStripMenuItem = New System.Windows.Forms.ToolStripMenuItem()
         Me.AutoEnableToolStripMenuItem = New System.Windows.Forms.ToolStripMenuItem()
         Me.timerUpdate = New System.Windows.Forms.Timer(Me.components)
-        Me.Button2 = New System.Windows.Forms.Button()
-        Me.Label8 = New System.Windows.Forms.Label()
         Me.About.SuspendLayout()
         Me.TabPage4.SuspendLayout()
         Me.Panel2.SuspendLayout()
@@ -208,8 +207,6 @@ Partial Class PluginForm
         '
         'Panel1
         '
-        Me.Panel1.Controls.Add(Me.Label8)
-        Me.Panel1.Controls.Add(Me.Button2)
         Me.Panel1.Controls.Add(Me.GroupBox4)
         Me.Panel1.Controls.Add(Me.GroupBox3)
         Me.Panel1.Controls.Add(Me.GroupBox2)
@@ -221,9 +218,19 @@ Partial Class PluginForm
         Me.Panel1.Size = New System.Drawing.Size(763, 440)
         Me.Panel1.TabIndex = 29
         '
+        'Button2
+        '
+        Me.Button2.Location = New System.Drawing.Point(209, 102)
+        Me.Button2.Name = "Button2"
+        Me.Button2.Size = New System.Drawing.Size(75, 23)
+        Me.Button2.TabIndex = 88
+        Me.Button2.Text = "DC Off Test"
+        Me.Button2.UseVisualStyleBackColor = True
+        '
         'GroupBox4
         '
         Me.GroupBox4.Controls.Add(Me.Label5)
+        Me.GroupBox4.Controls.Add(Me.Button2)
         Me.GroupBox4.Controls.Add(Me.Button1)
         Me.GroupBox4.Controls.Add(Me.cbAutoConnect)
         Me.GroupBox4.Controls.Add(Me.tbMachineTopic)
@@ -232,7 +239,7 @@ Partial Class PluginForm
         Me.GroupBox4.Controls.Add(Me.tbDCTopic)
         Me.GroupBox4.Location = New System.Drawing.Point(348, 8)
         Me.GroupBox4.Name = "GroupBox4"
-        Me.GroupBox4.Size = New System.Drawing.Size(366, 111)
+        Me.GroupBox4.Size = New System.Drawing.Size(366, 134)
         Me.GroupBox4.TabIndex = 87
         Me.GroupBox4.TabStop = False
         Me.GroupBox4.Text = "Setup Entity Discovery"
@@ -269,34 +276,6 @@ Partial Class PluginForm
         Me.cbAutoConnect.TextAlign = System.Drawing.ContentAlignment.TopLeft
         Me.cbAutoConnect.UseVisualStyleBackColor = True
         '
-        'cbDCOff
-        '
-        Me.cbDCOff.AutoSize = True
-        Me.cbDCOff.Location = New System.Drawing.Point(15, 80)
-        Me.cbDCOff.Name = "cbDCOff"
-        Me.cbDCOff.Size = New System.Drawing.Size(150, 17)
-        Me.cbDCOff.TabIndex = 88
-        Me.cbDCOff.Tag = "ignore"
-        Me.cbDCOff.Text = "Dust collector OFF at end of run"
-        Me.cbDCOff.UseVisualStyleBackColor = True
-        '
-        'lblDCTopic
-        '
-        Me.lblDCTopic.AutoSize = True
-        Me.lblDCTopic.Location = New System.Drawing.Point(215, 82)
-        Me.lblDCTopic.Name = "lblDCTopic"
-        Me.lblDCTopic.Size = New System.Drawing.Size(37, 13)
-        Me.lblDCTopic.TabIndex = 89
-        Me.lblDCTopic.Text = "Topic:"
-        '
-        'tbDCTopic
-        '
-        Me.tbDCTopic.Location = New System.Drawing.Point(255, 78)
-        Me.tbDCTopic.Name = "tbDCTopic"
-        Me.tbDCTopic.Size = New System.Drawing.Size(100, 20)
-        Me.tbDCTopic.TabIndex = 90
-        Me.tbDCTopic.Tag = "ignore"
-        '
         'tbMachineTopic
         '
         Me.tbMachineTopic.Location = New System.Drawing.Point(15, 39)
@@ -305,6 +284,34 @@ Partial Class PluginForm
         Me.tbMachineTopic.Size = New System.Drawing.Size(134, 20)
         Me.tbMachineTopic.TabIndex = 10
         Me.tbMachineTopic.Tag = "ignore"
+        '
+        'cbDCOff
+        '
+        Me.cbDCOff.AutoSize = True
+        Me.cbDCOff.Location = New System.Drawing.Point(27, 107)
+        Me.cbDCOff.Name = "cbDCOff"
+        Me.cbDCOff.Size = New System.Drawing.Size(177, 17)
+        Me.cbDCOff.TabIndex = 88
+        Me.cbDCOff.Tag = "ignore"
+        Me.cbDCOff.Text = "Dust collector OFF at end of run"
+        Me.cbDCOff.UseVisualStyleBackColor = True
+        '
+        'lblDCTopic
+        '
+        Me.lblDCTopic.AutoSize = True
+        Me.lblDCTopic.Location = New System.Drawing.Point(12, 81)
+        Me.lblDCTopic.Name = "lblDCTopic"
+        Me.lblDCTopic.Size = New System.Drawing.Size(103, 13)
+        Me.lblDCTopic.TabIndex = 89
+        Me.lblDCTopic.Text = "DustCollector Topic:"
+        '
+        'tbDCTopic
+        '
+        Me.tbDCTopic.Location = New System.Drawing.Point(116, 77)
+        Me.tbDCTopic.Name = "tbDCTopic"
+        Me.tbDCTopic.Size = New System.Drawing.Size(100, 20)
+        Me.tbDCTopic.TabIndex = 90
+        Me.tbDCTopic.Tag = "ignore"
         '
         'GroupBox3
         '
@@ -316,7 +323,7 @@ Partial Class PluginForm
         Me.GroupBox3.Controls.Add(Me.btnSubscribe)
         Me.GroupBox3.Controls.Add(Me.Label12)
         Me.GroupBox3.Controls.Add(Me.RichTextBox2)
-        Me.GroupBox3.Location = New System.Drawing.Point(356, 134)
+        Me.GroupBox3.Location = New System.Drawing.Point(356, 147)
         Me.GroupBox3.Margin = New System.Windows.Forms.Padding(2)
         Me.GroupBox3.Name = "GroupBox3"
         Me.GroupBox3.Padding = New System.Windows.Forms.Padding(2)
@@ -430,7 +437,7 @@ Partial Class PluginForm
         Me.cbUseLogin.AutoSize = True
         Me.cbUseLogin.Location = New System.Drawing.Point(6, 78)
         Me.cbUseLogin.Name = "cbUseLogin"
-        Me.cbUseLogin.Size = New System.Drawing.Size(200, 17)
+        Me.cbUseLogin.Size = New System.Drawing.Size(251, 17)
         Me.cbUseLogin.TabIndex = 22
         Me.cbUseLogin.Tag = "ignore"
         Me.cbUseLogin.Text = "Broker requires login (unchecked = anonymous)"
@@ -542,7 +549,7 @@ Partial Class PluginForm
         Me.GroupBox1.Controls.Add(Me.Label15)
         Me.GroupBox1.Controls.Add(Me.Label16)
         Me.GroupBox1.Controls.Add(Me.cbQOS)
-        Me.GroupBox1.Location = New System.Drawing.Point(6, 134)
+        Me.GroupBox1.Location = New System.Drawing.Point(6, 147)
         Me.GroupBox1.Margin = New System.Windows.Forms.Padding(2)
         Me.GroupBox1.Name = "GroupBox1"
         Me.GroupBox1.Padding = New System.Windows.Forms.Padding(2)
@@ -553,7 +560,7 @@ Partial Class PluginForm
         '
         'tbTestTopic
         '
-        Me.tbTestTopic.Location = New System.Drawing.Point(111, 24)
+        Me.tbTestTopic.Location = New System.Drawing.Point(83, 24)
         Me.tbTestTopic.Margin = New System.Windows.Forms.Padding(2)
         Me.tbTestTopic.Name = "tbTestTopic"
         Me.tbTestTopic.Size = New System.Drawing.Size(197, 20)
@@ -1140,24 +1147,6 @@ Partial Class PluginForm
         '
         Me.timerUpdate.Interval = 5000
         '
-        'Button2
-        '
-        Me.Button2.Location = New System.Drawing.Point(10, 96)
-        Me.Button2.Name = "Button2"
-        Me.Button2.Size = New System.Drawing.Size(75, 23)
-        Me.Button2.TabIndex = 88
-        Me.Button2.Text = "DC Off Test"
-        Me.Button2.UseVisualStyleBackColor = True
-        '
-        'Label8
-        '
-        Me.Label8.AutoSize = True
-        Me.Label8.Location = New System.Drawing.Point(103, 119)
-        Me.Label8.Name = "Label8"
-        Me.Label8.Size = New System.Drawing.Size(39, 13)
-        Me.Label8.TabIndex = 89
-        Me.Label8.Text = "Label8"
-        '
         'PluginForm
         '
         Me.AutoScaleDimensions = New System.Drawing.SizeF(6.0!, 13.0!)
@@ -1174,7 +1163,6 @@ Partial Class PluginForm
         Me.Panel2.ResumeLayout(False)
         Me.Panel2.PerformLayout()
         Me.Panel1.ResumeLayout(False)
-        Me.Panel1.PerformLayout()
         Me.GroupBox4.ResumeLayout(False)
         Me.GroupBox4.PerformLayout()
         Me.GroupBox3.ResumeLayout(False)
@@ -1292,5 +1280,4 @@ Partial Class PluginForm
     Friend WithEvents Panel2 As Windows.Forms.Panel
     Friend WithEvents Label5 As Windows.Forms.Label
     Friend WithEvents Button2 As Windows.Forms.Button
-    Friend WithEvents Label8 As Windows.Forms.Label
 End Class
