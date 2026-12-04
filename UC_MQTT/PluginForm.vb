@@ -17,7 +17,6 @@ Imports System.Diagnostics
 Imports uPLibrary.Networking.M2Mqtt
 Imports uPLibrary.Networking.M2Mqtt.Messages
 
-
 Public Class PluginForm
 
 #Region "Declarations"
@@ -37,7 +36,6 @@ Public Class PluginForm
     Public enablemail As Boolean
     Public LEDState(0 To 5) As Boolean
 
-
     ' message elements
     Private mMailServer As String
     Private mTo As String
@@ -47,7 +45,6 @@ Public Class PluginForm
 
     Private goingtoclose As Boolean = False
     Private res As DialogResult
-
 
     Dim client As MqttClient
     Dim Msg As StringBuilder = New StringBuilder(4096)
@@ -63,12 +60,22 @@ Public Class PluginForm
     Private Const MAX_RECONNECT_ATTEMPTS As Integer = 10
     Private Const BASE_RECONNECT_DELAY_MS As Integer = 1000
 
+    ' UCCNC LED number constants (for faultcheck and status monitoring)
+    Private Const LED_RESET As Integer = 25
+    Private Const LED_HARD_LIMIT As Integer = 26
+    Private Const LED_SOFT_LIMIT As Integer = 268
+    Private Const LED_SPINDLE_CW As Integer = 50
+    Private Const LED_SPINDLE_CCW As Integer = 51
+    Private Const LED_RUN As Integer = 54
+    Private Const LED_ESTOP As Integer = 36
+
+    ' UCCNC field numbers (for Getfield calls)
+    Private Const FIELD_TOTAL_LINES As Integer = 894
+    Private Const FIELD_RUN_TIME As Integer = 898
 
 #End Region
 
 #Region "Form Start/End"
-
-
 
     Public Sub New(CallerPluginMain As UCCNCplugin)
         Me.UC = CallerPluginMain.UC
@@ -87,7 +94,6 @@ Public Class PluginForm
         btnEngableToggle.Text = "Click to enable"
         btnEngableToggle.BackColor = Color.PaleVioletRed
         '====================
-
 
         '=====================
 
@@ -215,14 +221,7 @@ Public Class PluginForm
         End If
         '================================================
 
-
-
-
-
-
-
     End Sub
-
 
     Private Sub PluginForm_Shown(sender As Object, e As EventArgs) Handles MyBase.Shown
         If My.Settings.autoConnect = True Then
@@ -277,7 +276,6 @@ Public Class PluginForm
             End If
 
         End If
-
 
     End Sub
 
@@ -340,10 +338,6 @@ Public Class PluginForm
         End If
     End Sub
 
-
-
-
-
     Public Function fn(ByRef val As Double)
         Return String.Format("{0:F4}", val)
         'Return String.Format("f6", val)
@@ -351,74 +345,65 @@ Public Class PluginForm
 
 #End Region
 
-
 #Region "MQTT Import"
-    ' Source - https://stackoverflow.com/a
-    ' Posted by Ali, modified by community. See post 'Timeline' for change history
-    ' Retrieved 2025-11-28, License - CC BY-SA 4.0
-
-    Private Sub MyWait(ByVal seconds As Integer)
-        For i As Integer = 0 To seconds * 100
-            System.Threading.Thread.Sleep(10)
-            Application.DoEvents()
-        Next
-    End Sub
-
 
 
     Private Sub Connect()
-        Dim BrokerAddress As String = tbBroker.Text
-        Dim BrokerPort As Integer
+        ' Validate broker address before attempting connection
+        If String.IsNullOrWhiteSpace(tbBroker.Text) Then
+            ToolStripStatusLabel1.Text = "Please enter a valid Broker IP address or Hostname"
+            LogError("Connect validation failed", New Exception("Broker address is empty"))
+            Return
+        End If
+        
+        ' Validate machine name
+        If String.IsNullOrWhiteSpace(tbMachineTopic.Text) Then
+            ToolStripStatusLabel1.Text = "Please enter a valid Machine Name"
+            LogError("Connect validation failed", New Exception("Machine name is empty"))
+            Return
+        End If
+        
+        ' Validate port if provided
+        Dim BrokerPort As Integer = 1883
+        If Not String.IsNullOrWhiteSpace(tbPort.Text) Then
+            If Not Integer.TryParse(tbPort.Text, BrokerPort) OrElse BrokerPort < 1 OrElse BrokerPort > 65535 Then
+                ToolStripStatusLabel1.Text = "Invalid port number (must be 1-65535)"
+                LogError("Connect validation failed", New Exception($"Invalid port: {tbPort.Text}"))
+                Return
+            End If
+        End If
 
         Try
-            If (tbBroker.Text.Length <> 0) Then
+            'Setup the port
+            client = New MqttClient(tbBroker.Text, BrokerPort, False, Nothing, Nothing, MqttSslProtocols.None)
 
-                'Setup the port
-                If tbPort.Text.Length <> 0 Then
-                    BrokerPort = Convert.ToInt32(tbPort.Text)
-                Else
-                    BrokerPort = 1883
-                End If
+            Dim clientId As String = Guid.NewGuid().ToString()
 
-                Try
-                    ' The hostname constructor also accepts an IP address string
-                    client = New MqttClient(BrokerAddress, BrokerPort, False, Nothing, Nothing, MqttSslProtocols.None)
+            AddHandler client.MqttMsgPublishReceived, AddressOf Client_MqttMsgPublishReceived
+            AddHandler client.ConnectionClosed, AddressOf Client_Disconnect
 
-                    Dim clientId As String = Guid.NewGuid().ToString()
-
-                    AddHandler client.MqttMsgPublishReceived, AddressOf Client_MqttMsgPublishReceived
-                    AddHandler client.ConnectionClosed, AddressOf Client_Disconnect
-
-                    If cbUseLogin.Checked AndAlso tbUser.Text.Length <> 0 Then
-                        client.Connect(clientId, tbUser.Text, tbPassword.Text)
-                    Else
-                        ' Anonymous connection
-                        client.Connect(clientId)
-                    End If
-
-                    If client.IsConnected Then
-                        ToolStripStatusLabel1.Text = "Connected to " + "'" + tbBroker.Text + "'"
-                        reconnectAttempts = 0 ' Reset reconnect counter on successful connection
-                        LogInfo($"Connected to broker {BrokerAddress}:{BrokerPort}")
-                    Else
-                        ToolStripStatusLabel1.Text = "Disconnected"
-                        LogError("Connection failed", New Exception("Client not connected after Connect() call"))
-                    End If
-
-                Catch ex As Exception
-                    ToolStripStatusLabel1.Text = "Error"
-                    MsgBox(ex.Message(), MsgBoxStyle.Critical)
-                    LogError("MQTT connection error", ex)
-                End Try
+            If cbUseLogin.Checked AndAlso tbUser.Text.Length <> 0 Then
+                client.Connect(clientId, tbUser.Text, tbPassword.Text)
             Else
-                ToolStripStatusLabel1.Text = "Please enter a valid Broker IP address or Hostname, verify the port"
+                ' Anonymous connection
+                client.Connect(clientId)
             End If
+
+            If client.IsConnected Then
+                ToolStripStatusLabel1.Text = "Connected to " + "'" + tbBroker.Text + "'"
+                reconnectAttempts = 0 ' Reset reconnect counter on successful connection
+                LogInfo($"Connected to broker {tbBroker.Text}:{BrokerPort}")
+            Else
+                ToolStripStatusLabel1.Text = "Disconnected"
+                LogError("Connection failed", New Exception("Client not connected after Connect() call"))
+            End If
+
         Catch ex As Exception
             ToolStripStatusLabel1.Text = "Error"
-            LogError("Connect method error", ex)
+            MsgBox(ex.Message(), MsgBoxStyle.Critical)
+            LogError("MQTT connection error", ex)
         End Try
     End Sub
-
 
     Private Sub cbUseLogin_CheckedChanged(sender As Object, e As EventArgs) Handles cbUseLogin.CheckedChanged
         tbUser.Enabled = cbUseLogin.Checked
@@ -654,16 +639,13 @@ Public Class PluginForm
 
                 End Try
 
-
             Else
                 ToolStripStatusLabel1.Text = "Please enter a valid topic "
             End If
 
-
         Else
             ToolStripStatusLabel1.Text = "Disconnected !! subscription procedure is not valid"
         End If
-
 
     End Sub
 
@@ -680,7 +662,6 @@ Public Class PluginForm
                     MsgBox(ex.Message, MsgBoxStyle.Critical)
                 End Try
 
-
             Else
 
                 ToolStripStatusLabel1.Text = "Please enter a valid topic "
@@ -688,7 +669,6 @@ Public Class PluginForm
         Else
             ToolStripStatusLabel1.Text = "Disconnected !! Publish procedure is not valid"
         End If
-
 
     End Sub
 
@@ -705,7 +685,6 @@ Public Class PluginForm
                     MsgBox(ex.Message, MsgBoxStyle.Critical)
                 End Try
 
-
             'Else
 
             '    ToolStripStatusLabel1.Text = "Please enter a valid topic "
@@ -714,13 +693,9 @@ Public Class PluginForm
         ToolStripStatusLabel1.Text = "Disconnected !! Publish procedure is not valid"
         End If
 
-
     End Sub
 
-
-
 #Region "Discovery"
-
 
     Private Sub SetupDiscoveryForAll()
 
@@ -729,20 +704,15 @@ Public Class PluginForm
             My.Settings.MachineName = deviceName
             My.Settings.Save()
 
-
-            'deviceName = tbMachineTopic.Text
             MsgBox("Updated Device ID to: " & deviceName.ToString)
         Else
             MsgBox("Device ID is: " & deviceName.ToString)
         End If
 
-
         ' Dim i As Integer = 1
 
         'Dim Device As String = "CNCRouter"
         Dim entityList As New List(Of String) From {"estop_status", "limit_status", "run_status", "spindle_status", "run_time", "current_line", "percent_complete"}
-        'Dim entityList As New List(Of String) From {"estop_status"}
-
 
         For Each entity In entityList
             Dim entityID As String
@@ -751,28 +721,20 @@ Public Class PluginForm
             PublishDiscoveryMessage(deviceName, entity, entityID)
             'i = i + 1
 
-
         Next
 
-
-
-
-
     End Sub
-
 
     Private Sub PublishDiscoveryMessage(devicename As String, entityname As String, entityIdentifier As String)
         ' Home Assistant MQTT Discovery topic format:
         ' <discovery_prefix>/<component>/[<node_id>/]<object_id>/config
         ' Default discovery prefix is "homeassistant"
 
-
         Dim uniqueId As String = devicename & "_" & entityIdentifier ' "my_custom_device_UCCNC_001"
         ' Dim entityName As String = "run_status"
         ' Dim entityIdentifier As String = "UCCNC_001"
         ' Dim deviceName = "CNC_Router"
         Dim mfg = "CraftyCNC"
-
 
         Dim discoveryTopic As String = "homeassistant/sensor/" & devicename & "/" & entityname & "/config"
         Dim stateTopic As String = devicename & "/" & entityname & "/state"
@@ -790,7 +752,6 @@ Public Class PluginForm
         '        .manufacturer = mfg
         '    }
         '}
-
 
         ' Create the discovery payload as a JSON string, Deleted UOM and DeviceClass based on testing
         Dim discoveryPayload As New With {
@@ -811,17 +772,10 @@ Public Class PluginForm
         client.Publish(discoveryTopic, payloadBytes, MqttMsgBase.QOS_LEVEL_AT_LEAST_ONCE, True)
         ToolStripStatusLabel1.Text = ($"Published discovery message To topic: {discoveryTopic}")
 
-        ' After discovery, you can start publishing state updates to the stateTopic
-        ' For example:
-        ' Dim statePayload As Byte() = Encoding.UTF8.GetBytes("22.5")
-        ' client.Publish(stateTopic, statePayload, MqttMsgBase.QOS_LEVEL_AT_MOST_ONCE, False)
+
     End Sub
 
 #End Region
-
-
-
-
 
     Private Sub Button5_Click(sender As Object, e As EventArgs) Handles btnClear.Click
         SyncLock msgLock
@@ -829,8 +783,6 @@ Public Class PluginForm
         End SyncLock
         RichTextBox2.Clear()
     End Sub
-
-
 
     Private Sub timerUpdate_Tick(sender As Object, e As EventArgs) Handles timerUpdate.Tick
 
@@ -848,9 +800,7 @@ Public Class PluginForm
 
         End If
 
-
     End Sub
-
 
     Private Sub DC_CommandOFF()
 
@@ -876,24 +826,13 @@ Public Class PluginForm
         End If
     End Sub
 
-
-
-
     Private Sub SendMQTT(deviceName As String, entityName As String, payload As String)
 
         If (client IsNot Nothing AndAlso client.IsConnected()) Then
             If (Me.deviceName.Length <> 0) Then
 
-                'Dim entityName As String = "run_status"
-                'Dim entityIdentifier As String = "UCCNC_001"
-                'Dim deviceName = "CNC_Router"
-                'Dim mfg = "CraftyCNC"
-                'Dim discoveryTopic As String = "homeassistant/sensor/" & deviceName & "/" & entityName & "/config"
-                'Dim stateTopic As String = deviceName & "/" & entityName & "/state"
-
                 Try
                     Dim messageTopic As String
-                    'Dim deviceName As String = "CNC_Router"
 
                     messageTopic = deviceName & "/" & entityName & "/state"
 
@@ -905,7 +844,6 @@ Public Class PluginForm
                     LogError($"Publish error ({messageTopic})", ex)
                 End Try
 
-
             Else
 
                 ToolStripStatusLabel1.Text = "Please enter a valid topic "
@@ -913,7 +851,6 @@ Public Class PluginForm
         Else
             ToolStripStatusLabel1.Text = "Disconnected !! Publish procedure is not valid"
         End If
-
 
     End Sub
 
@@ -925,11 +862,10 @@ Public Class PluginForm
 
             entityName = "estop_status"
 
-            If UC.GetLED(25) Or UC.GetLED(36) Then ' Check for  Estop (36) and reset (25)
+            If UC.GetLED(LED_RESET) Or UC.GetLED(LED_ESTOP) Then ' Check for Estop and Reset
                 Try
 
                     Payload = "Estop"
-                    ' UC.AddStatusmessage("UC MQTT Detected EStop Fault!!")
 
                 Catch ex As Exception
                     LogError("E-stop check error", ex)
@@ -945,24 +881,19 @@ Public Class PluginForm
 
         End If
 
-
-
-
-
         If chkboxLimit.Checked Then
             entityName = "limit_status"
 
-            If UC.GetLED(26) Then ' Check for  Limit (26)
+            If UC.GetLED(LED_HARD_LIMIT) Then ' Check for Hard Limit
                 Try
 
                     Payload = "Hard Limit"
-                    ' UC.AddStatusmessage("UC MQTT Detected Hard Limit")
 
                 Catch ex As Exception
                     LogError("Hard limit check error", ex)
                 End Try
 
-            ElseIf UC.GetLED(268) Then
+            ElseIf UC.GetLED(LED_SOFT_LIMIT) Then
                 Try
 
                     Payload = "Soft Limit"
@@ -982,18 +913,13 @@ Public Class PluginForm
 
         End If
 
-
-
-
         If chkboxCycleDone.Checked Then
             entityName = "run_status"
 
-
-            If UC.GetLED(54) Then ' Check for  in Cucle (54)
+            If UC.GetLED(LED_RUN) Then ' Check for Run state
                 Try
 
                     Payload = "Running"
-                    ' UC.AddStatusmessage("UC MQTT Detected Hard Limit")
 
                 Catch ex As Exception
                     LogError("Cycle done check error", ex)
@@ -1009,16 +935,13 @@ Public Class PluginForm
 
         End If
 
-
         If chkboxSpindle.Checked Then
             entityName = "spindle_status"
 
-
-            If UC.GetLED(50) Or UC.GetLED(51) Then ' Check for  Limit (26)
+            If UC.GetLED(LED_SPINDLE_CW) Or UC.GetLED(LED_SPINDLE_CCW) Then ' Check for Spindle CW or CCW
                 Try
 
                     Payload = "Running"
-                    'UC.AddStatusmessage("UC MQTT Detected Hard Limit")
 
                 Catch ex As Exception
                     LogError("Spindle check error", ex)
@@ -1032,25 +955,18 @@ Public Class PluginForm
 
             SendMQTT(deviceName, entityName, Payload)
 
-
-
-
         End If
-
 
         Try
             entityName = "current_line"
             Payload = UC.Getcurrentgcodelinenumber.ToString
             SendMQTT(deviceName, entityName, Payload)
 
-
-
             Dim pctcomplete As String
-            If UC.GetLED(54) Then ' Check for  in Cucle (54)
+            If UC.GetLED(LED_RUN) Then ' Check for Run state (same LED as run_status)
                 entityName = "percent_complete"
                 Dim curline As Integer = Convert.ToInt32(UC.Getcurrentgcodelinenumber)
-                Dim totallines As Integer = Convert.ToInt32(UC.Getfield(True, 894)) ' total object field from job status page
-
+                Dim totallines As Integer = Convert.ToInt32(UC.Getfield(True, FIELD_TOTAL_LINES)) ' total object field from job status page
 
                 If totallines <> 0 Then
                     pctcomplete = fn(curline / totallines * 100)
@@ -1068,199 +984,25 @@ Public Class PluginForm
             End If
             SendMQTT(deviceName, entityName, Payload)
 
-
-
         Catch ex As Exception
             LogError("Current line/percent complete error", ex)
         End Try
 
-
         Try
             entityName = "run_time"
 
-            Payload = (UC.Getfield(True, 898)) ' Time field
+            Payload = (UC.Getfield(True, FIELD_RUN_TIME)) ' Time field
 
             SendMQTT(deviceName, entityName, Payload)
         Catch ex As Exception
             LogError("Run time error", ex)
         End Try
 
-
-
-
-
-
-
-
-        'If CheckBox1.Checked Then
-
-        '        If UC.GetLED(Convert.ToInt16(comboBox1.Text)) <> chkboxLED1.Checked Then ' 
-        '            Try
-
-        '                faultcheck = True
-        '                UC.AddStatusmessage("UC MQTT Detected LED " & comboBox1.Text & " as a trigger")
-
-        '                If txtboxLED1Msg.Text <> "" Then
-        '                    msgmessage = txtboxLED1Msg.Text
-        '                Else
-        '                    msgmessage = "LED " & comboBox1.Text & " triggered"
-        '                End If
-
-        '                fullmsg = fullmsg & vbNewLine & msgmessage
-
-        '            Catch ex As Exception
-
-        '            End Try
-
-        '        End If
-
-        '    End If
-
-
-        '    If CheckBox2.Checked Then
-
-        '        If UC.GetLED(Convert.ToInt16(ComboBox2.Text)) <> chkboxLED2.Checked Then ' 
-        '            Try
-
-        '                faultcheck = True
-        '                UC.AddStatusmessage("UC MQTT Detected LED " & ComboBox2.Text & " as a trigger")
-
-        '                If txtboxLED2Msg.Text <> "" Then
-        '                    msgmessage = txtboxLED2Msg.Text
-        '                Else
-        '                    msgmessage = "LED " & ComboBox2.Text & " triggered"
-        '                End If
-
-        '                fullmsg = fullmsg & vbNewLine & msgmessage
-
-        '            Catch ex As Exception
-
-        '            End Try
-
-        '        End If
-
-        '    End If
-
-        '    If CheckBox3.Checked Then
-
-        '        If UC.GetLED(Convert.ToInt16(ComboBox3.Text)) <> chkboxLED3.Checked Then ' 
-        '            Try
-
-        '                faultcheck = True
-        '                UC.AddStatusmessage("UC MQTT Detected LED " & ComboBox3.Text & " as a trigger")
-
-        '                If txtboxLED3Msg.Text <> "" Then
-        '                    msgmessage = txtboxLED3Msg.Text
-        '                Else
-        '                    msgmessage = "LED " & ComboBox3.Text & " triggered"
-        '                End If
-
-        '                fullmsg = fullmsg & vbNewLine & msgmessage
-
-        '            Catch ex As Exception
-
-        '            End Try
-
-        '        End If
-
-        '    End If
-
-        '    If CheckBox4.Checked Then
-
-        '        If UC.GetLED(Convert.ToInt16(ComboBox4.Text)) <> chkboxLED4.Checked Then ' 
-        '            Try
-
-        '                faultcheck = True
-        '                UC.AddStatusmessage("UC MQTT Detected LED " & ComboBox4.Text & " as a trigger")
-
-        '                If txtboxLED4Msg.Text <> "" Then
-        '                    msgmessage = txtboxLED4Msg.Text
-        '                Else
-        '                    msgmessage = "LED " & ComboBox4.Text & " triggered"
-        '                End If
-
-        '                fullmsg = fullmsg & vbNewLine & msgmessage
-
-        '            Catch ex As Exception
-
-        '            End Try
-
-        '        End If
-
-        '    End If
-
-
-
-        '    If CheckBox5.Checked Then
-
-        '        If UC.GetLED(Convert.ToInt16(ComboBox5.Text)) <> chkboxLED5.Checked Then ' 
-        '            Try
-
-        '                faultcheck = True
-        '                UC.AddStatusmessage("UC MQTT Detected LED " & ComboBox5.Text & " as a trigger")
-
-        '                If txtboxLED5Msg.Text <> "" Then
-        '                    msgmessage = txtboxLED5Msg.Text
-        '                Else
-        '                    msgmessage = "LED " & ComboBox5.Text & " triggered"
-        '                End If
-
-        '                fullmsg = fullmsg & vbNewLine & msgmessage
-
-        '            Catch ex As Exception
-
-        '            End Try
-
-        '        End If
-
-        '    End If
-
-
-
-
-
-
-
-
-
-        'If faultcheck = True Then
-
-        '        ' sendMessage(msgsubject, fullmsg)
-
-        '        UC.AddStatusmessage("Message Sent, disabling UC MQTT!")
-
-        '        Dodisablemail()
-        '    End If
-
-
-
-
-
-
-
     End Function
-
-
 
 #End Region
 
-
-
 #Region "TextBoxes & Form stuff"
-    '=================================== Text Box input filtering =====================
-
-    'Private Sub TextBox12_KeyPress(ByVal sender As Object, ByVal e As System.Windows.Forms.KeyPressEventArgs)
-    '    If (Not Char.IsControl(e.KeyChar) _
-    '                 AndAlso (Not Char.IsDigit(e.KeyChar) _
-    '                 AndAlso (e.KeyChar <> Microsoft.VisualBasic.ChrW(46)))) Then
-    '        e.Handled = True
-    '    End If
-    'End Sub
-
-
-
-
-
 
 
     Protected Overrides Function ProcessCmdKey(ByRef msg As System.Windows.Forms.Message, ByVal keyData As System.Windows.Forms.Keys) As Boolean
@@ -1280,11 +1022,8 @@ Public Class PluginForm
                 'Case Keys.Space
                 'Button10.PerformClick()
 
-
             Case Else
                 Return MyBase.ProcessCmdKey(msg, keyData)
-
-
 
         End Select
 
@@ -1300,18 +1039,9 @@ Public Class PluginForm
         formsave()
     End Sub
 
-
-
-
-
-
-
-
 #End Region
 
-
 #Region "Checkbox toggles"
-
 
     Private Sub button4_Click(sender As Object, e As EventArgs) Handles btnLEDHelp.Click
         linkLabel1.LinkVisited = True
@@ -1321,7 +1051,6 @@ Public Class PluginForm
     End Sub
 
     Private Sub CheckBox6_CheckedChanged(sender As Object, e As EventArgs) Handles chkboxLED1.CheckedChanged
-
 
         If Me.chkboxLED1.Checked = True Then
             Me.chkboxLED1.Text = "LED ON"
@@ -1337,7 +1066,6 @@ Public Class PluginForm
 
     Private Sub chkboxLED2_CheckedChanged(sender As Object, e As EventArgs) Handles chkboxLED2.CheckedChanged
 
-
         If Me.chkboxLED2.Checked = True Then
             Me.chkboxLED2.Text = "LED ON"
             Me.chkboxLED2.BackColor = Color.PaleGreen
@@ -1352,7 +1080,6 @@ Public Class PluginForm
     End Sub
 
     Private Sub chkboxLED3_CheckedChanged(sender As Object, e As EventArgs) Handles chkboxLED3.CheckedChanged
-
 
         If Me.chkboxLED3.Checked = True Then
             Me.chkboxLED3.Text = "LED ON"
@@ -1388,11 +1115,6 @@ Public Class PluginForm
             LEDState(5) = False
         End If
     End Sub
-
-
-
-
-
 
     Private Sub CheckBox1_CheckedChanged(sender As Object, e As EventArgs) Handles CheckBox1.CheckedChanged
         If Not CheckBox1.Checked Then
@@ -1445,13 +1167,11 @@ Public Class PluginForm
     End Sub
 #End Region
 
-
 #Region "Toggle mail active"
 
     Private Sub NotifyIcon1_MouseDoubleClick(sender As Object, e As MouseEventArgs) Handles NotifyIcon1.MouseDoubleClick
 
         toggleEnable()
-
 
         'MessageBox.Show("Someone just double clicked on the icon!")
         'NotifyIcon1.Visible = False
@@ -1462,7 +1182,6 @@ Public Class PluginForm
         PluginMain.filefinished = False
     End Sub
 
-
     Private Sub toggleEnable()
         If enablemail = True Then
             Dodisablemail()
@@ -1472,7 +1191,6 @@ Public Class PluginForm
 
         End If
     End Sub
-
 
     Sub Dodisablemail()
         enablemail = False
@@ -1516,7 +1234,6 @@ Public Class PluginForm
 
                     'MyWait(2)
 
-
                     If (client IsNot Nothing AndAlso client.IsConnected()) Then
 
                         enablemail = True
@@ -1545,7 +1262,6 @@ Public Class PluginForm
 
             End If
 
-
             'enablemail = True
 
             'NotifyIcon1.BalloonTipTitle = "UC MQTT - Enabled"
@@ -1567,10 +1283,6 @@ Public Class PluginForm
     End Sub
 
 #End Region
-
-
-
-
 
     Public Sub formsave()
 
@@ -1596,12 +1308,9 @@ Public Class PluginForm
         My.Settings.MqttUser = tbUser.Text
         My.Settings.MqttPassword = ProtectPassword(tbPassword.Text)
 
-
         My.Settings.Save()
         ToolStripStatusLabel1.Text = ("Settings Saved")
     End Sub
-
-
 
     Private Sub ExitToolStripMenuItem_Click(sender As Object, e As EventArgs) Handles ExitToolStripMenuItem.Click
         Me.Close()
@@ -1653,13 +1362,11 @@ Public Class PluginForm
             MessageBox.Show("Connect to MQTT server first.")
         End If
 
-
     End Sub
 
     Private Sub Button2_Click(sender As Object, e As EventArgs) Handles Button2.Click
         DC_CommandOFF()
     End Sub
-
 
     'Private Sub cbAutoConnect_CheckedChanged(sender As Object, e As EventArgs) Handles cbAutoConnect.CheckedChanged
     '    If (client IsNot Nothing AndAlso client.IsConnected()) Then
@@ -1671,7 +1378,6 @@ Public Class PluginForm
     '        ' MessageBox.Show("Connect to MQTT server and save settings first.")
 
     '    End If
-
 
     'End Sub
 
@@ -1687,33 +1393,8 @@ Public Class PluginForm
     'End Sub
 
 
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-    'Private Sub chkboxAutoEnable_CheckedChanged(sender As Object, e As EventArgs) Handles chkboxAutoEnable.CheckedChanged
-    '    If chkboxAutoEnable.Checked Then
-    '        NumericUpDown1.Enabled = True
-    '    Else
-    '        NumericUpDown1.Enabled = False
-    '    End If
-    'End Sub
 End Class
 
-' THIS WORKS
 
 Public Class FormSerialisor
     Sub Serialise(ByVal c As Control, ByVal XmlFileName As String)
