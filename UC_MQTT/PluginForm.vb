@@ -1,4 +1,4 @@
-﻿Option Explicit Off
+﻿Option Explicit On
 
 Imports System.Threading
 Imports System.Windows.Forms
@@ -21,29 +21,14 @@ Public Class PluginForm
 
 #Region "Declarations"
 
-    Friend uccncplugin
-
     Public UC As Plugininterface.Entry
     Dim PluginMain As UCCNCplugin
     Dim MustClose As Boolean = False
 
-    'Dim IsMovingFlag As Boolean = False ' Add 4-6-19, test threading
-    'Dim abortflag As Boolean = False
-
-    'Dim t As New Thread(AddressOf Me.BackgroundProcess)
-    'Dim thrMyProc As New Thread(Sub() MyProbeGridThread())
-    'Dim thrMyProc As Thread
-    Public enablemail As Boolean
+Public publishingEnabled As Boolean
     Public LEDState(0 To 5) As Boolean
 
-    ' message elements
-    Private mMailServer As String
-    Private mTo As String
-    Private mFrom As String
-    Private mMsg As String
-    Private mSubject As String
-
-    Private goingtoclose As Boolean = False
+Private goingtoclose As Boolean = False
     Private closeDialogResult As DialogResult
 
     Dim client As MqttClient
@@ -97,7 +82,7 @@ Public Class PluginForm
 
         '=====================
 
-        enablemail = False
+        publishingEnabled = False
 
         '======= over-ride by loading saved settings
         Try
@@ -226,11 +211,10 @@ Public Class PluginForm
     Private Sub PluginForm_Shown(sender As Object, e As EventArgs) Handles MyBase.Shown
         If My.Settings.autoConnect = True Then
             Try
-                ' btnConnect.PerformClick()
                 cbAutoConnect.Checked = True
                 Connect()
             Catch ex As Exception
-
+                LogError("Auto-connect on startup failed", ex)
             End Try
         End If
 
@@ -238,7 +222,7 @@ Public Class PluginForm
             AutoEnableToolStripMenuItem.Checked = True
             chkboxAutoEnable.Checked = True
 
-            Doenablemail()
+            EnablePublishing()
 
         End If
     End Sub
@@ -326,21 +310,22 @@ Public Class PluginForm
                     Dim t As New Thread(Sub()
                                             Try
                                                 c.Disconnect()
-                                            Catch
+                                            Catch ex As Exception
+                                                LogError("Disconnect failed", ex)
                                             End Try
                                         End Sub)
                     t.IsBackground = True
                     t.Start()
                     t.Join(2000)
                 End If
-            Catch
+            Catch ex As Exception
+                LogError("Disconnect setup failed", ex)
             End Try
         End If
     End Sub
 
-    Public Function fn(ByRef val As Double)
+    Public Function FormatDecimal(ByRef val As Double)
         Return String.Format("{0:F4}", val)
-        'Return String.Format("f6", val)
     End Function
 
 #End Region
@@ -739,21 +724,7 @@ Public Class PluginForm
         Dim discoveryTopic As String = "homeassistant/sensor/" & devicename & "/" & entityname & "/config"
         Dim stateTopic As String = devicename & "/" & entityname & "/state"
 
-        '' Create the discovery payload as a JSON string
-        'Dim discoveryPayload As New With {
-        '    .name = entityname,
-        '    .unique_id = uniqueId,
-        '    .state_topic = stateTopic,
-        '    .unit_of_measurement = "",
-        '.device_class = "",
-        '.device = New With {
-        '        .identifiers = "UCMQTT",
-        '        .name = devicename,
-        '        .manufacturer = mfg
-        '    }
-        '}
-
-        ' Create the discovery payload as a JSON string, Deleted UOM and DeviceClass based on testing
+' Create the discovery payload as a JSON string, Deleted UOM and DeviceClass based on testing
         Dim discoveryPayload As New With {
             .name = entityname,
             .unique_id = uniqueId,
@@ -867,8 +838,8 @@ Public Class PluginForm
                 ToolStripStatusLabel1.Text = "Publish to " + "{" + DCTopic + "}"
             Catch ex As Exception
                 ToolStripStatusLabel1.Text = "Error"
+                LogError("Dust collector OFF command failed", ex)
                 MsgBox(ex.Message, MsgBoxStyle.Critical)
-
             End Try
 
         Else
@@ -884,7 +855,7 @@ Public Class PluginForm
                 Try
                     Dim messageTopic As String
 
-                    messageTopic = deviceName & "/" & entityName & "/state"
+                    messageTopic = machineName & "/" & sensorName & "/state"
 
                     Dim Qos As Byte = SelectedQos(cbQOS)
                     client.Publish(messageTopic, Encoding.Default.GetBytes(payload), Qos, False)
@@ -947,7 +918,6 @@ Public Class PluginForm
                 Try
 
                     statusPayload = "Soft Limit"
-                    'UC.AddStatusmessage("UC MQTT Detected Soft Limit")
 
                 Catch ex As Exception
                     LogError("Soft limit check error", ex)
@@ -1019,7 +989,7 @@ Public Class PluginForm
                 Dim totallines As Integer = Convert.ToInt32(UC.Getfield(True, FIELD_TOTAL_LINES)) ' total object field from job status page
 
                 If totallines <> 0 Then
-                    pctcomplete = fn(curline / totallines * 100)
+                    pctcomplete = FormatDecimal(curline / totallines * 100)
                     statusPayload = FormatNumber(pctcomplete, 2).ToString
 
                 Else
@@ -1054,31 +1024,6 @@ Public Class PluginForm
 
 #Region "TextBoxes & Form stuff"
 
-
-    Protected Overrides Function ProcessCmdKey(ByRef msg As System.Windows.Forms.Message, ByVal keyData As System.Windows.Forms.Keys) As Boolean
-        Select Case keyData
-            Case Keys.F2
-                ' Do something 
-
-            Case Keys.F3
-                ' Do more
-
-            Case Keys.Escape
-                ' Crap
-
-            Case Keys.F12
-                'RecordPoint()
-
-                'Case Keys.Space
-                'Button10.PerformClick()
-
-            Case Else
-                Return MyBase.ProcessCmdKey(msg, keyData)
-
-        End Select
-
-        Return True
-    End Function
 
 #End Region
 
@@ -1126,7 +1071,6 @@ Public Class PluginForm
             LEDState(2) = False
         End If
 
-        'Label5.Text = LEDState(i)
     End Sub
 
     Private Sub chkboxLED3_CheckedChanged(sender As Object, e As EventArgs) Handles chkboxLED3.CheckedChanged
@@ -1223,8 +1167,6 @@ Public Class PluginForm
 
         toggleEnable()
 
-        'MessageBox.Show("Someone just double clicked on the icon!")
-        'NotifyIcon1.Visible = False
     End Sub
 
     Private Sub Enable(sender As Object, e As EventArgs) Handles btnEngableToggle.Click
@@ -1233,17 +1175,16 @@ Public Class PluginForm
     End Sub
 
     Private Sub toggleEnable()
-        If enablemail = True Then
-            Dodisablemail()
+        If publishingEnabled = True Then
+            DisablePublishing()
         Else
-            Doenablemail()
-            ' timerUpdate.Enabled = False
+            EnablePublishing()
 
         End If
     End Sub
 
-    Sub Dodisablemail()
-        enablemail = False
+    Sub DisablePublishing()
+        publishingEnabled = False
 
         NotifyIcon1.BalloonTipTitle = "UC MQTT - Disabled"
         NotifyIcon1.BalloonTipText = "Disabling email sending"
@@ -1258,14 +1199,13 @@ Public Class PluginForm
 
     End Sub
 
-    Sub Doenablemail()
+    Sub EnablePublishing()
         Try
-            'MyWait(2)
 
             If (Me.deviceName.Length <> 0) Then
                 If (client IsNot Nothing AndAlso client.IsConnected()) Then
 
-                    enablemail = True
+                    publishingEnabled = True
                     NotifyIcon1.BalloonTipTitle = "UC MQTT - Enabled"
                     NotifyIcon1.BalloonTipText = "Enabling email sending"
                     NotifyIcon1.Text = "UC MQTT Enabled"
@@ -1274,19 +1214,16 @@ Public Class PluginForm
 
                     btnEngableToggle.Text = "Click to disable"
                     btnEngableToggle.BackColor = Color.PaleGreen
-                    'new icon
-                    '            NotifyIcon1.Icon = proper
 
                     timerUpdate.Interval = nudUpdateRate.Value * 1000
                     timerUpdate.Enabled = True
 
                 Else ' Isn't yet connected, try again
 
-                    'MyWait(2)
-
+        
                     If (client IsNot Nothing AndAlso client.IsConnected()) Then
 
-                        enablemail = True
+                        publishingEnabled = True
 
                         NotifyIcon1.BalloonTipTitle = "UC MQTT - Enabled"
                         NotifyIcon1.BalloonTipText = "Enabling email sending"
@@ -1312,21 +1249,6 @@ Public Class PluginForm
 
             End If
 
-            'enablemail = True
-
-            'NotifyIcon1.BalloonTipTitle = "UC MQTT - Enabled"
-            'NotifyIcon1.BalloonTipText = "Enabling email sending"
-            'NotifyIcon1.Text = "UC MQTT Enabled"
-            'NotifyIcon1.ShowBalloonTip(5000)
-            'NotifyIcon1.Icon = My.Resources.Green
-
-            'btnEngableToggle.Text = "Click to disable"
-            'btnEngableToggle.BackColor = Color.PaleGreen
-            ''new icon
-            ''            NotifyIcon1.Icon = proper
-
-            'timerUpdate.Interval = nudUpdateRate.Value * 1000
-            'timerUpdate.Enabled = True
         Catch ex As Exception
             MessageBox.Show(ex.ToString)
         End Try
@@ -1373,11 +1295,11 @@ Public Class PluginForm
     End Sub
 
     Private Sub EnableToolStripMenuItem_Click(sender As Object, e As EventArgs) Handles EnableToolStripMenuItem.Click
-        Doenablemail()
+        EnablePublishing()
     End Sub
 
     Private Sub DisableToolStripMenuItem_Click(sender As Object, e As EventArgs) Handles DisableToolStripMenuItem.Click
-        Dodisablemail()
+        DisablePublishing()
     End Sub
 
     Private Sub PluginForm_Resize(sender As Object, e As EventArgs) Handles MyBase.Resize
@@ -1417,31 +1339,6 @@ Public Class PluginForm
     Private Sub Button2_Click(sender As Object, e As EventArgs) Handles Button2.Click
         DC_CommandOFF()
     End Sub
-
-    'Private Sub cbAutoConnect_CheckedChanged(sender As Object, e As EventArgs) Handles cbAutoConnect.CheckedChanged
-    '    If (client IsNot Nothing AndAlso client.IsConnected()) Then
-    '        'My.Settings.autoConnect = True
-    '        'My.Settings.Save()
-
-    '    Else
-    '        cbAutoConnect.Checked = False
-    '        ' MessageBox.Show("Connect to MQTT server and save settings first.")
-
-    '    End If
-
-    'End Sub
-
-    'Private Sub chkboxAutoEnable_CheckedChanged(sender As Object, e As EventArgs) Handles chkboxAutoEnable.CheckedChanged
-    '    If (client IsNot Nothing AndAlso client.IsConnected()) Then
-    '        'My.Settings.autoEnable = True
-    '        'My.Settings.Save()
-    '    Else
-    '        chkboxAutoEnable.Checked = False
-    '        ' MessageBox.Show("Connect to MQTT server and save settings first.")
-
-    '    End If
-    'End Sub
-
 
 End Class
 
