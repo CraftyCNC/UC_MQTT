@@ -36,12 +36,11 @@ Private goingtoclose As Boolean = False
     Dim receivedMessagesLock As New Object() ' Thread safety for ReceivedMessages StringBuilder
 
     Dim deviceName As String = My.Settings.MachineName
-    Dim sensorName As String
-    Dim statusPayload As String
 
     ' Reconnection state
     Private reconnectTimer As System.Windows.Forms.Timer
     Private reconnectAttempts As Integer = 0
+    Private intentionalDisconnect As Boolean = False
     Private Const MAX_RECONNECT_ATTEMPTS As Integer = 10
     Private Const BASE_RECONNECT_DELAY_MS As Integer = 1000
 
@@ -301,7 +300,12 @@ Private goingtoclose As Boolean = False
             Thread.Sleep(10)
         End While
 
-        ' Disconnect from the broker without blocking on an unresponsive one
+        ' Stop any pending reconnect and disconnect without blocking on an unresponsive broker
+        intentionalDisconnect = True
+        If reconnectTimer IsNot Nothing Then
+            reconnectTimer.Stop()
+        End If
+
         Dim c As MqttClient = client
         If c IsNot Nothing Then
             RemoveHandler c.ConnectionClosed, AddressOf Client_Disconnect
@@ -323,10 +327,6 @@ Private goingtoclose As Boolean = False
             End Try
         End If
     End Sub
-
-    Public Function FormatDecimal(ByRef val As Double)
-        Return String.Format("{0:F4}", val)
-    End Function
 
 #End Region
 
@@ -359,6 +359,9 @@ Private goingtoclose As Boolean = False
         End If
 
         Try
+            ' Tear down any previous client so its socket and event handlers don't leak
+            DisposeClient()
+
             'Setup the port
             client = New MqttClient(tbBroker.Text, BrokerPort, False, Nothing, Nothing, MqttSslProtocols.None)
 
@@ -366,6 +369,8 @@ Private goingtoclose As Boolean = False
 
             AddHandler client.MqttMsgPublishReceived, AddressOf Client_MqttMsgPublishReceived
             AddHandler client.ConnectionClosed, AddressOf Client_Disconnect
+
+            intentionalDisconnect = False
 
             If cbUseLogin.Checked AndAlso tbUser.Text.Length <> 0 Then
                 client.Connect(clientId, tbUser.Text, tbPassword.Text)
@@ -387,6 +392,23 @@ Private goingtoclose As Boolean = False
             ToolStripStatusLabel1.Text = "Error"
             MsgBox(ex.Message(), MsgBoxStyle.Critical)
             LogError("MQTT connection error", ex)
+        End Try
+    End Sub
+
+    ' Detach event handlers and disconnect the current client, so a replaced or
+    ' disconnected client can't fire stale events or leak its socket.
+    ' M2Mqtt's MqttClient has no Dispose method; Disconnect() closes the socket.
+    Private Sub DisposeClient()
+        Dim c As MqttClient = client
+        client = Nothing
+        If c Is Nothing Then Return
+
+        RemoveHandler c.ConnectionClosed, AddressOf Client_Disconnect
+        RemoveHandler c.MqttMsgPublishReceived, AddressOf Client_MqttMsgPublishReceived
+        Try
+            If c.IsConnected Then c.Disconnect()
+        Catch ex As Exception
+            LogError("Disconnect of old client failed", ex)
         End Try
     End Sub
 
@@ -530,14 +552,23 @@ Private goingtoclose As Boolean = False
 
     Private Sub Disconnect(sender As Object, e As EventArgs) Handles btnDisconnect.Click
         If (client IsNot Nothing AndAlso client.IsConnected()) Then
-            client.Disconnect()
+            ' Mark as intentional so the ConnectionClosed event doesn't trigger auto-reconnect
+            intentionalDisconnect = True
+            DisposeClient()
+            ToolStripStatusLabel1.Text = "Disconnected"
         Else
             ToolStripStatusLabel1.Text = "Error"
         End If
     End Sub
+
     Private Sub Client_Disconnect(sender As Object, e As EventArgs)
+        If intentionalDisconnect Then
+            ToolStripStatusLabel1.Text = "Disconnected"
+            Return
+        End If
+
         ToolStripStatusLabel1.Text = "Connection Lost"
-        
+
         ' Attempt to reconnect if not already trying
         If reconnectAttempts < MAX_RECONNECT_ATTEMPTS Then
             ScheduleReconnect()
@@ -548,23 +579,25 @@ Private goingtoclose As Boolean = False
 
     Private Sub ScheduleReconnect()
         reconnectAttempts += 1
-        
+
         ' Exponential backoff: 1s, 2s, 4s, 8s, 16s, 32s, 64s, 128s, 256s, 512s
         Dim delayMs As Integer = BASE_RECONNECT_DELAY_MS * CInt(Math.Pow(2, reconnectAttempts - 1))
-        
+
         ToolStripStatusLabel1.Text = $"Connection lost - reconnecting in {delayMs / 1000}s (attempt {reconnectAttempts}/{MAX_RECONNECT_ATTEMPTS})"
-        
-        reconnectTimer = New System.Windows.Forms.Timer()
+
+        ' Reuse a single timer; never stack timers if this is called repeatedly
+        If reconnectTimer Is Nothing Then
+            reconnectTimer = New System.Windows.Forms.Timer()
+            AddHandler reconnectTimer.Tick, AddressOf ReconnectTimer_Tick
+        End If
+        reconnectTimer.Stop()
         reconnectTimer.Interval = delayMs
-        AddHandler reconnectTimer.Tick, AddressOf ReconnectTimer_Tick
         reconnectTimer.Start()
     End Sub
 
     Private Sub ReconnectTimer_Tick(sender As Object, e As EventArgs)
         reconnectTimer.Stop()
-        reconnectTimer.Dispose()
-        reconnectTimer = Nothing
-        
+
         Try
             Connect()
             If client IsNot Nothing AndAlso client.IsConnected() Then
@@ -837,9 +870,9 @@ Private goingtoclose As Boolean = False
     Private Sub SendMQTT(deviceName As String, entityName As String, payload As String)
 
         If (client IsNot Nothing AndAlso client.IsConnected()) Then
-            If (Me.deviceName.Length <> 0) Then
+            If (deviceName.Length <> 0 AndAlso entityName.Length <> 0) Then
 
-                Dim messageTopic As String = deviceName & "/" & sensorName & "/state"
+                Dim messageTopic As String = deviceName & "/" & entityName & "/state"
 
                 Try
 
@@ -861,150 +894,62 @@ Private goingtoclose As Boolean = False
 
     End Sub
 
-    Public Function faultcheck() As Boolean
-
-        faultcheck = False
+    Public Sub faultcheck()
 
         If ChkBoxEstop.Checked Then
-
-            sensorName = "estop_status"
-
-            If UC.GetLED(LED_RESET) Or UC.GetLED(LED_ESTOP) Then ' Check for Estop and Reset
-                Try
-
-                    statusPayload = "Estop"
-
-                Catch ex As Exception
-                    LogError("E-stop check error", ex)
-                End Try
-
-            Else
-
-                statusPayload = "Cleared"
-
-            End If
-
-            SendMQTT(deviceName, sensorName, statusPayload)
-
+            Dim statusPayload As String = If(UC.GetLED(LED_RESET) Or UC.GetLED(LED_ESTOP), "Estop", "Cleared")
+            SendMQTT(deviceName, "estop_status", statusPayload)
         End If
 
         If chkboxLimit.Checked Then
-            sensorName = "limit_status"
-
-            If UC.GetLED(LED_HARD_LIMIT) Then ' Check for Hard Limit
-                Try
-
-                    statusPayload = "Hard Limit"
-
-                Catch ex As Exception
-                    LogError("Hard limit check error", ex)
-                End Try
-
+            Dim statusPayload As String
+            If UC.GetLED(LED_HARD_LIMIT) Then
+                statusPayload = "Hard Limit"
             ElseIf UC.GetLED(LED_SOFT_LIMIT) Then
-                Try
-
-                    statusPayload = "Soft Limit"
-
-                Catch ex As Exception
-                    LogError("Soft limit check error", ex)
-                End Try
-
+                statusPayload = "Soft Limit"
             Else
-
                 statusPayload = "Cleared"
-
             End If
-
-            SendMQTT(deviceName, sensorName, statusPayload)
-
+            SendMQTT(deviceName, "limit_status", statusPayload)
         End If
 
         If chkboxCycleDone.Checked Then
-            sensorName = "run_status"
-
-            If UC.GetLED(LED_RUN) Then ' Check for Run state
-                Try
-
-                    statusPayload = "Running"
-
-                Catch ex As Exception
-                    LogError("Cycle done check error", ex)
-                End Try
-
-            Else
-
-                statusPayload = "Idle"
-
-            End If
-
-            SendMQTT(deviceName, sensorName, statusPayload)
-
+            Dim statusPayload As String = If(UC.GetLED(LED_RUN), "Running", "Idle")
+            SendMQTT(deviceName, "run_status", statusPayload)
         End If
 
         If chkboxSpindle.Checked Then
-            sensorName = "spindle_status"
-
-            If UC.GetLED(LED_SPINDLE_CW) Or UC.GetLED(LED_SPINDLE_CCW) Then ' Check for Spindle CW or CCW
-                Try
-
-                    statusPayload = "Running"
-
-                Catch ex As Exception
-                    LogError("Spindle check error", ex)
-                End Try
-
-            Else
-
-                statusPayload = "Idle"
-
-            End If
-
-            SendMQTT(deviceName, sensorName, statusPayload)
-
+            Dim statusPayload As String = If(UC.GetLED(LED_SPINDLE_CW) Or UC.GetLED(LED_SPINDLE_CCW), "Running", "Idle")
+            SendMQTT(deviceName, "spindle_status", statusPayload)
         End If
 
         Try
-            sensorName = "current_line"
-            statusPayload = UC.Getcurrentgcodelinenumber.ToString
-            SendMQTT(deviceName, sensorName, statusPayload)
+            SendMQTT(deviceName, "current_line", UC.Getcurrentgcodelinenumber.ToString)
 
-            Dim pctcomplete As String
             If UC.GetLED(LED_RUN) Then ' Check for Run state (same LED as run_status)
-                sensorName = "percent_complete"
                 Dim curline As Integer = Convert.ToInt32(UC.Getcurrentgcodelinenumber)
                 Dim totallines As Integer = Convert.ToInt32(UC.Getfield(True, FIELD_TOTAL_LINES)) ' total object field from job status page
 
                 If totallines <> 0 Then
-                    pctcomplete = FormatDecimal(curline / totallines * 100)
-                    statusPayload = FormatNumber(pctcomplete, 2).ToString
-
+                    SendMQTT(deviceName, "percent_complete", (curline / totallines * 100).ToString("F2"))
                 Else
-                    pctcomplete = "NA"
-                    statusPayload = pctcomplete
-
+                    SendMQTT(deviceName, "percent_complete", "NA")
                 End If
             Else
-                pctcomplete = "NA"
-                statusPayload = pctcomplete
-
+                SendMQTT(deviceName, "percent_complete", "NA")
             End If
-            SendMQTT(deviceName, sensorName, statusPayload)
 
         Catch ex As Exception
             LogError("Current line/percent complete error", ex)
         End Try
 
         Try
-            sensorName = "run_time"
-
-            statusPayload = (UC.Getfield(True, FIELD_RUN_TIME)) ' Time field
-
-            SendMQTT(deviceName, sensorName, statusPayload)
+            SendMQTT(deviceName, "run_time", UC.Getfield(True, FIELD_RUN_TIME).ToString)
         Catch ex As Exception
             LogError("Run time error", ex)
         End Try
 
-    End Function
+    End Sub
 
 #End Region
 
