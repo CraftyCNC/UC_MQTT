@@ -422,7 +422,7 @@ Private goingtoclose As Boolean = False
     End Function
 
     ' Log errors to a file for debugging
-    Private Sub LogError(context As String, ex As Exception)
+    Public Sub LogError(context As String, ex As Exception)
         Try
             Dim logPath As String = Application.StartupPath & "\UC_MQTT_error.log"
             Dim logEntry As String = $"{DateTime.Now:yyyy-MM-dd HH:mm:ss} [{context}] {ex.GetType().Name}: {ex.Message}{Environment.NewLine}{ex.StackTrace}{Environment.NewLine}{Environment.NewLine}"
@@ -839,10 +839,9 @@ Private goingtoclose As Boolean = False
         If (client IsNot Nothing AndAlso client.IsConnected()) Then
             If (Me.deviceName.Length <> 0) Then
 
-                Try
-                    Dim messageTopic As String
+                Dim messageTopic As String = deviceName & "/" & sensorName & "/state"
 
-                    messageTopic = deviceName & "/" & sensorName & "/state"
+                Try
 
                     Dim Qos As Byte = SelectedQos(cbQOS)
                     client.Publish(messageTopic, Encoding.Default.GetBytes(payload), Qos, False)
