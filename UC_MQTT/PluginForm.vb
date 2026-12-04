@@ -33,7 +33,7 @@ Private goingtoclose As Boolean = False
 
     Dim client As MqttClient
     Dim ReceivedMessages As StringBuilder = New StringBuilder(4096)
-    Dim receivedMessagesLock As New Object() ' Thread safety for Msg StringBuilder
+    Dim receivedMessagesLock As New Object() ' Thread safety for ReceivedMessages StringBuilder
 
     Dim deviceName As String = My.Settings.MachineName
     Dim sensorName As String
@@ -694,18 +694,10 @@ Private goingtoclose As Boolean = False
             MsgBox("Device ID is: " & deviceName.ToString)
         End If
 
-        ' Dim i As Integer = 1
-
-        'Dim Device As String = "CNCRouter"
         Dim entityList As New List(Of String) From {"estop_status", "limit_status", "run_status", "spindle_status", "run_time", "current_line", "percent_complete"}
 
         For Each entity In entityList
-            Dim entityID As String
-            entityID = entity
-
-            PublishDiscoveryMessage(deviceName, entity, entityID)
-            'i = i + 1
-
+            PublishDiscoveryMessage(deviceName, entity, entity)
         Next
 
     End Sub
@@ -715,16 +707,13 @@ Private goingtoclose As Boolean = False
         ' <discovery_prefix>/<component>/[<node_id>/]<object_id>/config
         ' Default discovery prefix is "homeassistant"
 
-        Dim uniqueId As String = devicename & "_" & entityIdentifier ' "my_custom_device_UCCNC_001"
-        ' Dim sensorName As String = "run_status"
-        ' Dim entityIdentifier As String = "UCCNC_001"
-        ' Dim deviceName = "CNC_Router"
+        Dim uniqueId As String = devicename & "_" & entityIdentifier
         Dim mfg = "CraftyCNC"
 
         Dim discoveryTopic As String = "homeassistant/sensor/" & devicename & "/" & entityname & "/config"
         Dim stateTopic As String = devicename & "/" & entityname & "/state"
 
-' Create the discovery payload as a JSON string, Deleted UOM and DeviceClass based on testing
+' Create the discovery payload as a JSON string
         Dim discoveryPayload As New With {
             .name = entityname,
             .unique_id = uniqueId,
@@ -807,8 +796,6 @@ Private goingtoclose As Boolean = False
 
     Private Sub timerUpdate_Tick(sender As Object, e As EventArgs) Handles timerUpdate.Tick
 
-        ' deviceName = tbTopic.Text
-
         faultcheck()
 
         If PluginMain.filefinished = True Then
@@ -855,7 +842,7 @@ Private goingtoclose As Boolean = False
                 Try
                     Dim messageTopic As String
 
-                    messageTopic = machineName & "/" & sensorName & "/state"
+                    messageTopic = deviceName & "/" & sensorName & "/state"
 
                     Dim Qos As Byte = SelectedQos(cbQOS)
                     client.Publish(messageTopic, Encoding.Default.GetBytes(payload), Qos, False)
@@ -1029,7 +1016,6 @@ Private goingtoclose As Boolean = False
 
 #Region "Buttons"
 
-    '
     Private Sub btnSaveSettings_Click(sender As Object, e As EventArgs) Handles btnSaveSettings.Click
         formsave()
     End Sub
@@ -1040,8 +1026,6 @@ Private goingtoclose As Boolean = False
 
     Private Sub button4_Click(sender As Object, e As EventArgs) Handles btnLEDHelp.Click
         linkLabel1.LinkVisited = True
-        ' //Call the Process.Start method to open the default browser 
-        ' //with a URL:
         System.Diagnostics.Process.Start(Application.StartupPath & "\documentation\LEDs_by_number.htm")
     End Sub
 
@@ -1161,7 +1145,7 @@ Private goingtoclose As Boolean = False
     End Sub
 #End Region
 
-#Region "Toggle mail active"
+#Region "Toggle publishing active"
 
     Private Sub NotifyIcon1_MouseDoubleClick(sender As Object, e As MouseEventArgs) Handles NotifyIcon1.MouseDoubleClick
 
@@ -1187,7 +1171,7 @@ Private goingtoclose As Boolean = False
         publishingEnabled = False
 
         NotifyIcon1.BalloonTipTitle = "UC MQTT - Disabled"
-        NotifyIcon1.BalloonTipText = "Disabling email sending"
+        NotifyIcon1.BalloonTipText = "Disabling MQTT publishing"
         NotifyIcon1.Text = "UC MQTT Disabling"
         NotifyIcon1.ShowBalloonTip(5000)
         NotifyIcon1.Icon = My.Resources.Red
@@ -1201,55 +1185,25 @@ Private goingtoclose As Boolean = False
 
     Sub EnablePublishing()
         Try
+            If (Me.deviceName.Length <> 0 AndAlso client IsNot Nothing AndAlso client.IsConnected()) Then
+                publishingEnabled = True
+                NotifyIcon1.BalloonTipTitle = "UC MQTT - Enabled"
+                NotifyIcon1.BalloonTipText = "Enabling MQTT publishing"
+                NotifyIcon1.Text = "UC MQTT Enabled"
+                NotifyIcon1.ShowBalloonTip(5000)
+                NotifyIcon1.Icon = My.Resources.Green
 
-            If (Me.deviceName.Length <> 0) Then
-                If (client IsNot Nothing AndAlso client.IsConnected()) Then
+                btnEngableToggle.Text = "Click to disable"
+                btnEngableToggle.BackColor = Color.PaleGreen
 
-                    publishingEnabled = True
-                    NotifyIcon1.BalloonTipTitle = "UC MQTT - Enabled"
-                    NotifyIcon1.BalloonTipText = "Enabling email sending"
-                    NotifyIcon1.Text = "UC MQTT Enabled"
-                    NotifyIcon1.ShowBalloonTip(5000)
-                    NotifyIcon1.Icon = My.Resources.Green
-
-                    btnEngableToggle.Text = "Click to disable"
-                    btnEngableToggle.BackColor = Color.PaleGreen
-
-                    timerUpdate.Interval = nudUpdateRate.Value * 1000
-                    timerUpdate.Enabled = True
-
-                Else ' Isn't yet connected, try again
-
-        
-                    If (client IsNot Nothing AndAlso client.IsConnected()) Then
-
-                        publishingEnabled = True
-
-                        NotifyIcon1.BalloonTipTitle = "UC MQTT - Enabled"
-                        NotifyIcon1.BalloonTipText = "Enabling email sending"
-                        NotifyIcon1.Text = "UC MQTT Enabled"
-                        NotifyIcon1.ShowBalloonTip(5000)
-                        NotifyIcon1.Icon = My.Resources.Green
-
-                        btnEngableToggle.Text = "Click to disable"
-                        btnEngableToggle.BackColor = Color.PaleGreen
-                        'new icon
-                        '            NotifyIcon1.Icon = proper
-
-                        timerUpdate.Interval = nudUpdateRate.Value * 1000
-                        timerUpdate.Enabled = True
-
-                    Else
-
-                        MessageBox.Show("Need to  Connect to MQTT Servier...")
-                    End If
-
-                End If
-                MessageBox.Show("Need to setup Device Name and Connect to MQTT Servier")
-
+                timerUpdate.Interval = nudUpdateRate.Value * 1000
+                timerUpdate.Enabled = True
+            Else
+                MessageBox.Show("Need to setup Device Name and Connect to MQTT Server first")
             End If
 
         Catch ex As Exception
+            LogError("EnablePublishing error", ex)
             MessageBox.Show(ex.ToString)
         End Try
     End Sub
@@ -1418,10 +1372,13 @@ Public Class FormSerialisor
             Dim topLevel As XmlNode = xmlSerialisedForm.ChildNodes(1)
 
             For Each n As XmlNode In topLevel.ChildNodes
-
                 Try
                     SetControlProperties(CType(c, Control), n)
-                Catch
+                Catch ex As Exception
+                    ' Log deserialization errors but don't crash
+                    Dim logPath As String = Application.StartupPath & "\UC_MQTT_error.log"
+                    Dim logEntry As String = $"{DateTime.Now:yyyy-MM-dd HH:mm:ss} [Deserialise] {ex.GetType().Name}: {ex.Message}{Environment.NewLine}{ex.StackTrace}{Environment.NewLine}{Environment.NewLine}"
+                    System.IO.File.AppendAllText(logPath, logEntry)
                 End Try
             Next
         End If
@@ -1433,7 +1390,7 @@ Public Class FormSerialisor
         Dim ctrl As Control() = currentCtrl.Controls.Find(controlName, True)
 
         If ctrl.Length = 0 Then
-            MessageBox.Show("can't find control")
+            MessageBox.Show($"Can't find control: {controlName}")
         Else
             Dim ctrlToSet As Control = GetImmediateChildControl(ctrl, currentCtrl)
 
@@ -1472,10 +1429,10 @@ Public Class FormSerialisor
                         Next
                     End If
                 Else
-                    MessageBox.Show("wrong type")
+                    MessageBox.Show($"Wrong type for control {controlName}: expected {controlType}, got {ctrlToSet.GetType().ToString()}")
                 End If
             Else
-                MessageBox.Show("can't find")
+                MessageBox.Show($"Can't find immediate child control for {controlName}")
             End If
         End If
     End Sub
