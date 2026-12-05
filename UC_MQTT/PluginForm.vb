@@ -895,7 +895,8 @@ Private goingtoclose As Boolean = False
 
                     Dim Qos As Byte = SelectedQos(cbQOS)
                     client.Publish(messageTopic, Encoding.UTF8.GetBytes(payload), Qos, False)
-                    ToolStripStatusLabel1.Text = "Publish to " + "{" + tbMachineTopic.Text + "}"
+                    ' Don't update the status bar on every publish — faultcheck can fire
+                    ' up to 12 publishes per tick and would saturate the UI with status updates
                 Catch ex As Exception
                     ToolStripStatusLabel1.Text = "Error Sending Message"
                     LogError($"Publish error ({messageTopic})", ex)
