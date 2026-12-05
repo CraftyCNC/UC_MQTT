@@ -33,10 +33,11 @@ State topics are published every update interval (set in the plugin, in seconds)
 | `<machine>/current_line/state` | current G-code line number | always |
 | `<machine>/percent_complete/state` | percent of job complete (2 decimals), or `NA` when not running | always |
 | `<machine>/run_time/state` | job run time as shown on the UCCNC job status page | always |
+| `<machine>/ledN/state` | user-configured message when LED N reaches its trigger state | *User Selected UCCNC LED N* checkboxes (N = 1-5) |
 
 ### Home Assistant discovery
 Each of the entities above is announced as a retained `sensor` (QoS 1) on
-`homeassistant/sensor/<machine>/<entity>/config`, with `state_topic` set to the matching state topic and a device named `<machine>`.
+`homeassistant/sensor/<machine>/<entity>/config`, with `state_topic` set to the matching state topic and a device named `<machine>`. Enabled custom LED rows (led1_state through led5_state) are also announced.
 
 ### Other topics
 - `DustCollector` publishes `OFF` when a G-code program finishes.
