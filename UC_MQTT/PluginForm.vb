@@ -457,7 +457,7 @@ Private goingtoclose As Boolean = False
     End Sub
 
     ' Log general info messages
-    Private Sub LogInfo(message As String)
+    Public Sub LogInfo(message As String)
         Try
             Dim logPath As String = Application.StartupPath & "\UC_MQTT_info.log"
             Dim logEntry As String = $"{DateTime.Now:yyyy-MM-dd HH:mm:ss} {message}{Environment.NewLine}"
@@ -534,7 +534,8 @@ Private goingtoclose As Boolean = False
             Tip("Enable monitoring of this user-defined UCCNC LED.", FindCtl("CheckBox" & n))
             Tip("UCCNC LED number to monitor for this row. See the LED codes help file.", FindCtl("comboBox" & n))
             Tip("Click to choose which LED state (ON or OFF) counts as the trigger for this row.", FindCtl("chkboxLED" & n))
-            Tip("Message text to send when this LED reaches the selected state.", FindCtl("txtboxLED" & n & "Msg"))
+            Tip("Message text to send when this LED reaches the selected state." & vbCrLf &
+                "Published to <machine>/led" & n & "_state while publishing is enabled.", FindCtl("txtboxLED" & n & "Msg"))
         Next
     End Sub
 
@@ -727,6 +728,13 @@ Private goingtoclose As Boolean = False
         End If
 
         Dim entityList As New List(Of String) From {"estop_status", "limit_status", "run_status", "spindle_status", "run_time", "current_line", "percent_complete"}
+
+        ' Add discovery entries for the enabled custom LED rows
+        For n As Integer = 1 To 5
+            If IsCustomLEDRowEnabled(n) AndAlso GetCustomLEDNumber(n) > 0 Then
+                entityList.Add("led" & n & "_state")
+            End If
+        Next
 
         For Each entity In entityList
             PublishDiscoveryMessage(deviceName, entity, entity)
@@ -958,7 +966,64 @@ Private goingtoclose As Boolean = False
             LogError("Run time error", ex)
         End Try
 
+        CheckCustomLEDs()
+
     End Sub
+
+    ' Publishes the configured message when one of the five user-defined LED rows
+    ' reaches its trigger state (LED ON or LED OFF). Rows that are disabled, have no
+    ' valid LED number selected, or have an empty message are skipped.
+    Private Sub CheckCustomLEDs()
+        For n As Integer = 1 To 5
+            Try
+                If Not IsCustomLEDRowEnabled(n) Then Continue For
+
+                Dim ledNum As Integer = GetCustomLEDNumber(n)
+                If ledNum = 0 Then Continue For
+
+                Dim msg As String = GetCustomLEDMessage(n).Trim()
+                If msg.Length = 0 Then Continue For
+
+                Dim ledOn As Boolean = UC.GetLED(ledNum)
+                ' LEDState(n): True = trigger on LED ON, False = trigger on LED OFF
+                If ledOn = LEDState(n) Then
+                    SendMQTT(deviceName, "led" & n & "_state", msg)
+                End If
+            Catch ex As Exception
+                LogError($"Custom LED row {n} error", ex)
+            End Try
+        Next
+    End Sub
+
+    ' Row 1-5 accessor helpers: the controls have individual names, so look them up by name
+    Private Function IsCustomLEDRowEnabled(n As Integer) As Boolean
+        Dim cb As CheckBox = TryCast(GetCustomLEDControl("CheckBox" & n, n), CheckBox)
+        Return cb IsNot Nothing AndAlso cb.Checked
+    End Function
+
+    Private Function GetCustomLEDMessage(n As Integer) As String
+        Return CStr(GetCustomLEDControl("txtboxLED" & n & "Msg", n).Text)
+    End Function
+
+    ' Returns the configured UCCNC LED number, or 0 when no valid number is selected.
+    ' The dropdown's first item is the "LED number" placeholder, so anything that is
+    ' not a number (including the placeholder and the "161 - 211" range entry) is invalid.
+    Private Function GetCustomLEDNumber(n As Integer) As Integer
+        Dim ledNum As Integer
+        If Integer.TryParse(GetCustomLEDControl("comboBox" & n, n).Text, ledNum) AndAlso ledNum > 0 Then
+            Return ledNum
+        End If
+        Return 0
+    End Function
+
+    Private Function GetCustomLEDControl(controlName As String, n As Integer) As Control
+        Dim found() As Control = Me.Controls.Find(controlName, True)
+        If found.Length = 0 Then
+            LogError("Custom LED control not found", New Exception(controlName & " (row " & n & ")"))
+            Return New Control()
+        End If
+        Return found(0)
+    End Function
 
 #End Region
 
@@ -1233,6 +1298,8 @@ Private goingtoclose As Boolean = False
 
     Private Sub nudUpdateRate_ValueChanged(sender As Object, e As EventArgs) Handles nudUpdateRate.ValueChanged
         timerUpdate.Interval = nudUpdateRate.Value * 1000
+        ' Publish to the thread-safe copy read by the plugin's Loop_event
+        PluginMain.UpdateRateSec = CInt(nudUpdateRate.Value)
     End Sub
 
     Private Sub Button1_Click(sender As Object, e As EventArgs) Handles Button1.Click

@@ -15,8 +15,43 @@ Imports System.Data
 Public Class UCCNCplugin
     Public UC As Plugininterface.Entry
 
-    Friend LoopStop As Boolean
-    Friend LoopWorking As Boolean
+    ' LoopStop/LoopWorking: written from the UI thread, polled from UCCNC's 25Hz loop
+    ' thread. Volatile semantics are provided by the VolatileRead/VolatileWrite helpers
+    ' below (VB.NET has no volatile field attribute).
+    Private _loopStop As Boolean
+    Private _loopWorking As Boolean
+
+    Friend Property LoopStop As Boolean
+        Get
+            Return VolatileReadFlag(_loopStop)
+        End Get
+        Set(value As Boolean)
+            VolatileWriteFlag(_loopStop, value)
+        End Set
+    End Property
+
+    Friend Property LoopWorking As Boolean
+        Get
+            Return VolatileReadFlag(_loopWorking)
+        End Get
+        Set(value As Boolean)
+            VolatileWriteFlag(_loopWorking, value)
+        End Set
+    End Property
+
+    ' Cached copy of the form's update-rate setting (seconds).
+    ' Loop_event runs on UCCNC's loop thread and must not touch WinForms controls.
+    ' Written by the UI thread, read by the loop thread; an Integer read/write is atomic.
+    Friend UpdateRateSec As Integer = 1
+
+    ' Volatile read/write helpers (System.Threading.Volatile in .NET 4.5+)
+    Private Shared Function VolatileReadFlag(ByRef location As Boolean) As Boolean
+        Return System.Threading.Volatile.Read(location)
+    End Function
+
+    Private Shared Sub VolatileWriteFlag(ByRef location As Boolean, value As Boolean)
+        System.Threading.Volatile.Write(location, value)
+    End Sub
 
     Dim FirstRun As Boolean = True
     Dim MyForm As PluginForm
@@ -140,14 +175,14 @@ Public Class UCCNCplugin
                 filefinished = True
             End If
 
-            If _swenab.ElapsedMilliseconds > MyForm.nudUpdateRate.Value * 1000 And running Then
+            If _swenab.ElapsedMilliseconds > UpdateRateSec * 1000 And running Then
                 incycle = True
 
                 _swenab.Stop()
                 _swenab.Reset()
             End If
 
-            If _swdisab.ElapsedMilliseconds > MyForm.nudUpdateRate.Value * 1000 And Not running Then
+            If _swdisab.ElapsedMilliseconds > UpdateRateSec * 1000 And Not running Then
                 ' filefinished was already raised when the RUN LED dropped; don't raise it twice
                 _swdisab.Stop()
                 _swdisab.Reset()
@@ -170,7 +205,9 @@ Public Class UCCNCplugin
         If Not (MyForm Is Nothing Or MyForm.IsDisposed) Then
             If TypeOf Message Is String Then
                 Dim receivedstr As String = Message
-                MsgBox("Informplugin message received by Plugintest! Message was: " + receivedstr)
+                ' No MsgBox: this callback runs on UCCNC's thread and a modal dialog
+                ' would hang UCCNC until someone dismisses it
+                MyForm.LogInfo("Informplugin message received: " & receivedstr)
             End If
         End If
         Dim returnstr As String = "Return string by Plugintest"
@@ -184,7 +221,9 @@ Public Class UCCNCplugin
         If Not (MyForm Is Nothing Or MyForm.IsDisposed) Then
             If TypeOf Message Is String Then
                 Dim receivedstr As String = Message
-                MsgBox("Informplugins message received by Plugintest! Message was: " + receivedstr)
+                ' No MsgBox: this callback runs on UCCNC's thread and a modal dialog
+                ' would hang UCCNC until someone dismisses it
+                MyForm.LogInfo("Informplugins message received: " & receivedstr)
             End If
         End If
     End Sub
