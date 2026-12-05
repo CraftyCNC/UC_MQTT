@@ -915,6 +915,10 @@ Private goingtoclose As Boolean = False
     Public Sub faultcheck()
 
         If ChkBoxEstop.Checked Then
+            ' Report 'Estop' when either the reset signal (LED 25) or the estop signal (LED 36) is active.
+            ' This works for machines where the reset line is momentary and drops when estop clears.
+            ' If your machine's reset signal stays active during estop, you may see false 'Estop' reports
+            ' after clearing — in that case, monitor only LED 36 via a custom LED row instead.
             Dim statusPayload As String = If(UC.GetLED(LED_RESET) Or UC.GetLED(LED_ESTOP), "Estop", "Cleared")
             SendMQTT(deviceName, "estop_status", statusPayload)
         End If
