@@ -115,6 +115,7 @@ See [Custom LED Monitoring](#custom-led-monitoring) below.
 | **Dust collector OFF at end of run** | When checked, the plugin publishes the OFF command to the topic at right when a G-code run finishes (RUN LED drops) |
 | **ON: / OFF: boxes** | The command payload sent for each event. Defaults are `ON` and `OFF`; change them if your device expects different text |
 | **DustCollector Topic** | Topic that receives the dust collector commands (e.g., `DustCollector`) |
+| **DC On Test** | Sends the dust collector ON command right now (even if the start-of-run option is unchecked) to test your wiring/automation |
 | **DC Off Test** | Sends the dust collector OFF command right now (even if the end-of-run option is unchecked) to test your wiring/automation |
 
 ## Custom LED Monitoring
@@ -161,7 +162,10 @@ When publishing is enabled, the plugin publishes status messages at the update r
 - **Connected to 'broker'** — Successfully connected
 - **Connection Lost** — Broker connection dropped; auto-reconnect will attempt
 - **Reconnecting in Xs (attempt N/10)** — Auto-reconnect in progress with exponential backoff
+- **Connection lost during run - retrying every 60s until reconnected** — The connection dropped while a G-code file was running; the plugin now retries every minute until the broker is back
 - **Reconnected successfully** — Auto-reconnect succeeded
+
+**Auto-reconnect behavior:** When the connection drops unexpectedly, the plugin retries with exponential backoff (1s, 2s, 4s, ... up to 10 attempts). If the connection drops while a G-code file is running, it instead retries every minute until the broker is back, so an active run is never left without status publishing and dust collector commands. If the capped retries were exhausted while idle, they restart automatically when the next run begins.
 - **Error Sending Message** — Publish failed; error logged to `UC_MQTT_error.log`
 
 ## Home Assistant Discovery
@@ -199,7 +203,7 @@ The plugin can automatically turn a dust collector on when a G-code run starts a
 1. On the Message Setup tab, check **Dust collector ON at start of run** and/or **Dust collector OFF at end of run**
 2. Enter the topic your dust collector listens to (e.g., `DustCollector`)
 3. Adjust the **ON:** and **OFF:** command boxes if your device expects different text (defaults are `ON` and `OFF`)
-4. Click **DC Off Test** to test your wiring/automation
+4. Click **DC On Test** and/or **DC Off Test** to test your wiring/automation
 
 ### How It Works
 
@@ -208,6 +212,7 @@ The plugin can automatically turn a dust collector on when a G-code run starts a
 - When a G-code program finishes (RUN LED drops after being on for longer than the update rate), the plugin publishes the OFF command to your configured topic
 - The dust collector should be configured to listen for these messages and start/shut down accordingly
 - Commands are only sent while the plugin is connected to the broker and publishing is enabled
+- If the broker connection drops during a run, the plugin keeps retrying every minute until it reconnects
 
 **Note:** The dust collector itself is not part of this plugin. If you don't have one, the messages are harmless and can be ignored.
 
@@ -259,6 +264,7 @@ Log files are located in UCCNC's startup folder (same folder as `UCCNC.exe`).
 - Verify the broker address and port
 - Check broker logs for authentication or connection errors
 - Review `UC_MQTT_error.log` for details
+- Note: if the connection drops during a G-code run, the plugin retries every minute until the broker is back; when idle it gives up after 10 attempts
 
 **Sensors not appearing in Home Assistant**
 - Ensure you clicked **Publish Discovery** after connecting

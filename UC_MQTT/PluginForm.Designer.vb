@@ -34,6 +34,7 @@ Partial Class PluginForm
         Me.GroupBox4 = New System.Windows.Forms.GroupBox()
         Me.Label5 = New System.Windows.Forms.Label()
         Me.Button2 = New System.Windows.Forms.Button()
+        Me.btnDCTestOn = New System.Windows.Forms.Button()
         Me.Button1 = New System.Windows.Forms.Button()
         Me.cbAutoConnect = New System.Windows.Forms.CheckBox()
         Me.tbMachineTopic = New System.Windows.Forms.TextBox()
@@ -227,6 +228,7 @@ Partial Class PluginForm
         '
         Me.GroupBox4.Controls.Add(Me.Label5)
         Me.GroupBox4.Controls.Add(Me.Button2)
+        Me.GroupBox4.Controls.Add(Me.btnDCTestOn)
         Me.GroupBox4.Controls.Add(Me.Button1)
         Me.GroupBox4.Controls.Add(Me.cbAutoConnect)
         Me.GroupBox4.Controls.Add(Me.tbMachineTopic)
@@ -257,12 +259,21 @@ Partial Class PluginForm
         '
         'Button2
         '
-        Me.Button2.Location = New System.Drawing.Point(210, 70)
+        Me.Button2.Location = New System.Drawing.Point(284, 70)
         Me.Button2.Name = "Button2"
-        Me.Button2.Size = New System.Drawing.Size(75, 23)
+        Me.Button2.Size = New System.Drawing.Size(72, 23)
         Me.Button2.TabIndex = 88
         Me.Button2.Text = "DC Off Test"
         Me.Button2.UseVisualStyleBackColor = True
+        '
+        'btnDCTestOn
+        '
+        Me.btnDCTestOn.Location = New System.Drawing.Point(209, 70)
+        Me.btnDCTestOn.Name = "btnDCTestOn"
+        Me.btnDCTestOn.Size = New System.Drawing.Size(72, 23)
+        Me.btnDCTestOn.TabIndex = 97
+        Me.btnDCTestOn.Text = "DC On Test"
+        Me.btnDCTestOn.UseVisualStyleBackColor = True
         '
         'Button1
         '
@@ -1342,4 +1353,5 @@ Partial Class PluginForm
     Friend WithEvents Panel2 As Windows.Forms.Panel
     Friend WithEvents Label5 As Windows.Forms.Label
     Friend WithEvents Button2 As Windows.Forms.Button
+    Friend WithEvents btnDCTestOn As Windows.Forms.Button
 End Class

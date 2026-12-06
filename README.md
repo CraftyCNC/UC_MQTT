@@ -15,6 +15,8 @@ A [UCCNC](https://cncdrive.com) plugin (VB.NET) that publishes machine state to 
 ## Configuration
 Broker address, port, machine name and auto-connect options are set in the plugin's UI (defaults: `localhost:1883`).
 
+If the broker connection drops, the plugin reconnects automatically. When the drop happens during a G-code run, it keeps retrying every minute until the broker is back, so the run is never left without status publishing and dust collector commands.
+
 `Plugininterface.dll` is proprietary to UCCNC and is not included in this repo.
 
 ## MQTT topics
@@ -40,7 +42,7 @@ Each of the entities above is announced as a retained `sensor` (QoS 1) on
 `homeassistant/sensor/<machine>/<entity>/config`, with `state_topic` set to the matching state topic and a device named `<machine>`. Enabled custom LED rows (led1_state through led5_state) are also announced.
 
 ### Other topics
-- `DustCollector` publishes `OFF` when a G-code program finishes.
+- `DustCollector` can publish `ON` when a G-code program starts and `OFF` when it finishes (both optional; command text and topic are configurable, and the UI has DC On/Off Test buttons).
 
   The author runs a dust collector that also listens on MQTT on the `DustCollector` topic. It is switched on manually; the plugin sends `OFF` automatically when a program finishes, so the dust collector shuts down after a long unsupervised run. The dust collector itself is not part of this repo; if you don't have one, the message is harmless and can be ignored.
 - The plugin's test tab can subscribe to, publish to and clear any topic you enter.

@@ -411,6 +411,10 @@
                         <td>Topic that receives the dust collector commands (e.g., <code>DustCollector</code>)</td>
                     </tr>
                     <tr>
+                        <td><strong>DC On Test</strong></td>
+                        <td>Sends the dust collector ON command right now (even if the start-of-run option is unchecked) to test your wiring/automation</td>
+                    </tr>
+                    <tr>
                         <td><strong>DC Off Test</strong></td>
                         <td>Sends the dust collector OFF command right now (even if the end-of-run option is unchecked) to test your wiring/automation</td>
                     </tr>
@@ -465,9 +469,11 @@
                 <li><strong>Connected to 'broker'</strong> — Successfully connected</li>
                 <li><strong>Connection Lost</strong> — Broker connection dropped; auto-reconnect will attempt</li>
                 <li><strong>Reconnecting in Xs (attempt N/10)</strong> — Auto-reconnect in progress with exponential backoff</li>
+                <li><strong>Connection lost during run - retrying every 60s until reconnected</strong> — The connection dropped while a G-code file was running; the plugin now retries every minute until the broker is back</li>
                 <li><strong>Reconnected successfully</strong> — Auto-reconnect succeeded</li>
                 <li><strong>Error Sending Message</strong> — Publish failed; error logged to <code>UC_MQTT_error.log</code></li>
             </ul>
+            <p><strong>Auto-reconnect behavior:</strong> When the connection drops unexpectedly, the plugin retries with exponential backoff (1s, 2s, 4s, ... up to 10 attempts). If the connection drops while a G-code file is running, it instead retries every minute until the broker is back, so an active run is never left without status publishing and dust collector commands. If the capped retries were exhausted while idle, they restart automatically when the next run begins.</p>
         </div>
 
         <div class="section" id="home-assistant-discovery">
@@ -505,7 +511,7 @@
                 <li>On the Message Setup tab, check <strong>Dust collector ON at start of run</strong> and/or <strong>Dust collector OFF at end of run</strong></li>
                 <li>Enter the topic your dust collector listens to (e.g., <code>DustCollector</code>)</li>
                 <li>Adjust the <strong>ON:</strong> and <strong>OFF:</strong> command boxes if your device expects different text (defaults are <code>ON</code> and <code>OFF</code>)</li>
-                <li>Click <strong>DC Off Test</strong> to test your wiring/automation</li>
+                <li>Click <strong>DC On Test</strong> and/or <strong>DC Off Test</strong> to test your wiring/automation</li>
             </ol>
 
             <h3>How It Works</h3>
@@ -515,6 +521,7 @@
                 <li>When a G-code program finishes (RUN LED drops after being on for longer than the update rate), the plugin publishes the OFF command to your configured topic</li>
                 <li>The dust collector should be configured to listen for these messages and start/shut down accordingly</li>
                 <li>Commands are only sent while the plugin is connected to the broker and publishing is enabled</li>
+                <li>If the broker connection drops during a run, the plugin keeps retrying every minute until it reconnects</li>
             </ul>
 
             <div class="note">
@@ -577,6 +584,7 @@
                 <li>Verify the broker address and port</li>
                 <li>Check broker logs for authentication or connection errors</li>
                 <li>Review <code>UC_MQTT_error.log</code> for details</li>
+                <li>Note: if the connection drops during a G-code run, the plugin retries every minute until the broker is back; when idle it gives up after 10 attempts</li>
             </ul>
             
             <p><strong>Sensors not appearing in Home Assistant</strong></p>

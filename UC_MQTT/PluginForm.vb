@@ -41,8 +41,13 @@ Private goingtoclose As Boolean = False
     Private reconnectTimer As System.Windows.Forms.Timer
     Private reconnectAttempts As Integer = 0
     Private intentionalDisconnect As Boolean = False
+    ' True once retry-during-run has begun; cleared on a successful connection
+    Private persistentReconnect As Boolean = False
     Private Const MAX_RECONNECT_ATTEMPTS As Integer = 10
     Private Const BASE_RECONNECT_DELAY_MS As Integer = 1000
+    ' While a G-code run is active, retry every minute until the broker is back
+    ' instead of giving up after MAX_RECONNECT_ATTEMPTS
+    Private Const PERSISTENT_RECONNECT_INTERVAL_MS As Integer = 60000
 
     ' UCCNC LED number constants (for faultcheck and status monitoring)
     Private Const LED_RESET As Integer = 25
@@ -306,6 +311,7 @@ Private goingtoclose As Boolean = False
 
         ' Stop any pending reconnect and disconnect without blocking on an unresponsive broker
         intentionalDisconnect = True
+        persistentReconnect = False
         If reconnectTimer IsNot Nothing Then
             reconnectTimer.Stop()
         End If
@@ -386,6 +392,9 @@ Private goingtoclose As Boolean = False
             If client.IsConnected Then
                 ToolStripStatusLabel1.Text = "Connected to " + "'" + tbBroker.Text + "'"
                 reconnectAttempts = 0 ' Reset reconnect counter on successful connection
+                ' A successful connect (manual or automatic) ends any pending auto-reconnect
+                persistentReconnect = False
+                If reconnectTimer IsNot Nothing Then reconnectTimer.Stop()
                 LogInfo($"Connected to broker {tbBroker.Text}:{BrokerPort}")
             Else
                 ToolStripStatusLabel1.Text = "Disconnected"
@@ -505,6 +514,7 @@ Private goingtoclose As Boolean = False
             "Only sent while connected and Enabled.", cbDCOn)
         Tip("Command published to the dust collector topic when a run starts. Default ON. Change it if your relay or board expects different text.", lblDCOnCmd, tbDCOnCmd)
         Tip("Command published to the dust collector topic when a run ends. Default OFF. Change it if your relay or board expects different text.", lblDCOffCmd, tbDCOffCmd)
+        Tip("Sends the ON command from the box below right now (even if the start-of-run option is unchecked) to test your wiring/automation.", btnDCTestOn)
         Tip("Sends the OFF command from the box below right now (even if the end-of-run option is unchecked) to test your wiring/automation.", Button2)
 
         ' ---- Publish test
@@ -561,9 +571,13 @@ Private goingtoclose As Boolean = False
     End Sub
 
     Private Sub Disconnect(sender As Object, e As EventArgs) Handles btnDisconnect.Click
+        ' A manual disconnect cancels any pending auto-reconnect, including the
+        ' retry-during-run loop, so the plugin stays down until Connect is clicked
+        intentionalDisconnect = True
+        persistentReconnect = False
+        If reconnectTimer IsNot Nothing Then reconnectTimer.Stop()
+
         If (client IsNot Nothing AndAlso client.IsConnected()) Then
-            ' Mark as intentional so the ConnectionClosed event doesn't trigger auto-reconnect
-            intentionalDisconnect = True
             DisposeClient()
             ToolStripStatusLabel1.Text = "Disconnected"
         Else
@@ -578,9 +592,19 @@ Private goingtoclose As Boolean = False
         End If
 
         ToolStripStatusLabel1.Text = "Connection Lost"
+        StartReconnectCycle()
+    End Sub
 
-        ' Attempt to reconnect if not already trying
-        If reconnectAttempts < MAX_RECONNECT_ATTEMPTS Then
+    ' Decide how to keep retrying after an unexpected disconnect. While UCCNC is running
+    ' a file (or once retry-during-run has begun) the connection is retried every minute
+    ' until the broker is back, because giving up would leave the run without status
+    ' publishing and dust collector commands. Otherwise the capped exponential backoff
+    ' is used.
+    Private Sub StartReconnectCycle()
+        If persistentReconnect OrElse IsRunActive() Then
+            persistentReconnect = True
+            SchedulePersistentReconnect()
+        ElseIf reconnectAttempts < MAX_RECONNECT_ATTEMPTS Then
             ScheduleReconnect()
         Else
             ToolStripStatusLabel1.Text = "Connection lost - max reconnect attempts reached"
@@ -594,8 +618,18 @@ Private goingtoclose As Boolean = False
         Dim delayMs As Integer = BASE_RECONNECT_DELAY_MS * CInt(Math.Pow(2, reconnectAttempts - 1))
 
         ToolStripStatusLabel1.Text = $"Connection lost - reconnecting in {delayMs / 1000}s (attempt {reconnectAttempts}/{MAX_RECONNECT_ATTEMPTS})"
+        RestartReconnectTimer(delayMs)
+    End Sub
 
-        ' Reuse a single timer; never stack timers if this is called repeatedly
+    ' Retries every minute until the broker comes back; used when the connection drops
+    ' during a G-code run, where the capped backoff must not give up.
+    Private Sub SchedulePersistentReconnect()
+        ToolStripStatusLabel1.Text = $"Connection lost during run - retrying every {PERSISTENT_RECONNECT_INTERVAL_MS \ 1000}s until reconnected"
+        RestartReconnectTimer(PERSISTENT_RECONNECT_INTERVAL_MS)
+    End Sub
+
+    ' Reuse a single timer; never stack timers if this is called repeatedly
+    Private Sub RestartReconnectTimer(delayMs As Integer)
         If reconnectTimer Is Nothing Then
             reconnectTimer = New System.Windows.Forms.Timer()
             AddHandler reconnectTimer.Tick, AddressOf ReconnectTimer_Tick
@@ -605,6 +639,15 @@ Private goingtoclose As Boolean = False
         reconnectTimer.Start()
     End Sub
 
+    ' True while UCCNC's RUN LED is on, i.e. a G-code file is running
+    Private Function IsRunActive() As Boolean
+        Try
+            Return UC.GetLED(LED_RUN)
+        Catch
+            Return False
+        End Try
+    End Function
+
     Private Sub ReconnectTimer_Tick(sender As Object, e As EventArgs)
         reconnectTimer.Stop()
 
@@ -613,10 +656,16 @@ Private goingtoclose As Boolean = False
             If client IsNot Nothing AndAlso client.IsConnected() Then
                 reconnectAttempts = 0 ' Reset on successful connection
                 ToolStripStatusLabel1.Text = "Reconnected successfully"
+            Else
+                ' M2Mqtt only raises ConnectionClosed for connections that were actually
+                ' established, so a failed attempt (broker down) must reschedule here or
+                ' the retry loop would silently stop after a single try
+                StartReconnectCycle()
             End If
         Catch ex As Exception
-            ' Connection failed, will be rescheduled by Client_Disconnect if needed
+            ' Connect() handles its own errors; this guard keeps the retry loop alive
             LogError("Reconnection attempt failed", ex)
+            StartReconnectCycle()
         End Try
     End Sub
 
@@ -833,6 +882,16 @@ Private goingtoclose As Boolean = False
 
             If cbDCOn.Checked Then
                 SendDCCommand(tbDCOnCmd.Text)
+            End If
+
+            ' If auto-reconnect had given up while idle, start retrying again now that a
+            ' run is active and the connection matters (only when a disconnect was seen
+            ' and no retry is currently pending)
+            If (reconnectAttempts > 0 OrElse persistentReconnect) AndAlso
+               Not intentionalDisconnect AndAlso
+               (client Is Nothing OrElse Not client.IsConnected()) AndAlso
+               (reconnectTimer Is Nothing OrElse Not reconnectTimer.Enabled) Then
+                StartReconnectCycle()
             End If
 
             PluginMain.runstarted = False
@@ -1322,6 +1381,10 @@ Private goingtoclose As Boolean = False
 
     Private Sub Button2_Click(sender As Object, e As EventArgs) Handles Button2.Click
         SendDCCommand(tbDCOffCmd.Text)
+    End Sub
+
+    Private Sub btnDCTestOn_Click(sender As Object, e As EventArgs) Handles btnDCTestOn.Click
+        SendDCCommand(tbDCOnCmd.Text)
     End Sub
 
 End Class
