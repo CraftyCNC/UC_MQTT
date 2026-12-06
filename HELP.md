@@ -157,6 +157,8 @@ For each row (1-5):
 
 When publishing is enabled, the plugin publishes status messages at the update rate you configured (default: 1 second). The status bar updates on errors and explicit user actions, but automated status publishes run silently to avoid UI saturation.
 
+**On shutdown:** when the plugin is closed or UCCNC shuts down, every enabled state topic is published with `NA` (while the broker connection is still alive), so Home Assistant and other listeners don't keep showing stale readings from the last session.
+
 ### Status Bar Messages
 
 - **Connected to 'broker'** — Successfully connected

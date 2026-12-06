@@ -306,6 +306,10 @@ Private goingtoclose As Boolean = False
     Private Sub StopLoopAndDisconnect()
         timerUpdate.Enabled = False
 
+        ' Clear the last known readings so listeners (e.g. Home Assistant) don't keep
+        ' showing stale values after shutdown. Must happen while still connected.
+        PublishBlankStates()
+
         ' Stop the Loop event to update the GUI
         PluginMain.LoopStop = True
         ' Wait until the loop exited, but never hang forever
@@ -1007,6 +1011,41 @@ Private goingtoclose As Boolean = False
             ToolStripStatusLabel1.Text = "Disconnected !! Publish procedure is not valid"
         End If
 
+    End Sub
+
+    ' Publishes "NA" to every state topic this plugin could have a value for, so
+    ' Home Assistant and other listeners don't keep showing the last reading after
+    ' UCCNC closes. Called from StopLoopAndDisconnect while the broker connection is
+    ' still alive. Safe from a background thread: only reads control properties (no
+    ' handle access) and publishes through the current client.
+    Private Sub PublishBlankStates()
+        If client Is Nothing OrElse Not client.IsConnected() Then Return
+
+        Dim machine As String = deviceName
+        If String.IsNullOrWhiteSpace(machine) Then Return
+
+        Try
+            If ChkBoxEstop.Checked Then SendMQTT(machine, "estop_status", "NA")
+            If chkboxLimit.Checked Then SendMQTT(machine, "limit_status", "NA")
+            If chkboxCycleDone.Checked Then SendMQTT(machine, "run_status", "NA")
+            If chkboxSpindle.Checked Then SendMQTT(machine, "spindle_status", "NA")
+
+            ' These three are always published while publishing is enabled
+            SendMQTT(machine, "current_line", "NA")
+            SendMQTT(machine, "percent_complete", "NA")
+            SendMQTT(machine, "run_time", "NA")
+
+            For n As Integer = 1 To 5
+                If IsCustomLEDRowEnabled(n) AndAlso GetCustomLEDNumber(n) > 0 Then
+                    SendMQTT(machine, "led" & n & "_state", "NA")
+                End If
+            Next
+
+            LogInfo("Published blank (NA) states on shutdown")
+        Catch ex As Exception
+            ' Shutdown must never be blocked by a failed cleanup publish
+            LogError("Blank-state publish on shutdown failed", ex)
+        End Try
     End Sub
 
     Public Sub faultcheck()
