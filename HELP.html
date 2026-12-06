@@ -403,6 +403,10 @@
                         <td>When checked, the plugin publishes the OFF command to the topic at right when a G-code run finishes (RUN LED drops)</td>
                     </tr>
                     <tr>
+                        <td><strong>Dust collector OFF on shutdown</strong></td>
+                        <td>When checked, the plugin publishes the OFF command when the plugin closes or UCCNC shuts down, so a collector left on by an interrupted run is switched off</td>
+                    </tr>
+                    <tr>
                         <td><strong>ON: / OFF: boxes</strong></td>
                         <td>The command payload sent for each event. Defaults are <code>ON</code> and <code>OFF</code>; change them if your device expects different text</td>
                     </tr>
@@ -520,6 +524,7 @@
                 <li>The plugin monitors the RUN LED (LED 54)</li>
                 <li>When a G-code program starts (RUN LED turns on), the plugin publishes the ON command to your configured topic</li>
                 <li>When a G-code program finishes (RUN LED drops after being on for longer than the update rate), the plugin publishes the OFF command to your configured topic</li>
+                <li>If <strong>Dust collector OFF on shutdown</strong> is checked, the OFF command is also published when the plugin closes or UCCNC shuts down, so a collector left on by an interrupted run is switched off</li>
                 <li>The dust collector should be configured to listen for these messages and start/shut down accordingly</li>
                 <li>Commands are only sent while the plugin is connected to the broker and publishing is enabled</li>
                 <li>If the broker connection drops during a run, the plugin keeps retrying every minute until it reconnects</li>

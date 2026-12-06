@@ -39,6 +39,7 @@ Partial Class PluginForm
         Me.cbAutoConnect = New System.Windows.Forms.CheckBox()
         Me.tbMachineTopic = New System.Windows.Forms.TextBox()
         Me.cbDCOff = New System.Windows.Forms.CheckBox()
+        Me.cbDCShutdownOff = New System.Windows.Forms.CheckBox()
         Me.lblDCTopic = New System.Windows.Forms.Label()
         Me.tbDCTopic = New System.Windows.Forms.TextBox()
         Me.cbDCOn = New System.Windows.Forms.CheckBox()
@@ -233,6 +234,7 @@ Partial Class PluginForm
         Me.GroupBox4.Controls.Add(Me.cbAutoConnect)
         Me.GroupBox4.Controls.Add(Me.tbMachineTopic)
         Me.GroupBox4.Controls.Add(Me.cbDCOff)
+        Me.GroupBox4.Controls.Add(Me.cbDCShutdownOff)
         Me.GroupBox4.Controls.Add(Me.lblDCTopic)
         Me.GroupBox4.Controls.Add(Me.tbDCTopic)
         Me.GroupBox4.Controls.Add(Me.cbDCOn)
@@ -242,7 +244,7 @@ Partial Class PluginForm
         Me.GroupBox4.Controls.Add(Me.tbDCOffCmd)
         Me.GroupBox4.Location = New System.Drawing.Point(348, 8)
         Me.GroupBox4.Name = "GroupBox4"
-        Me.GroupBox4.Size = New System.Drawing.Size(366, 134)
+        Me.GroupBox4.Size = New System.Drawing.Size(366, 154)
         Me.GroupBox4.TabIndex = 87
         Me.GroupBox4.TabStop = False
         Me.GroupBox4.Text = "Setup Entity Discovery"
@@ -316,6 +318,17 @@ Partial Class PluginForm
         Me.cbDCOff.Tag = "ignore"
         Me.cbDCOff.Text = "Dust collector OFF at end of run"
         Me.cbDCOff.UseVisualStyleBackColor = True
+        '
+        'cbDCShutdownOff
+        '
+        Me.cbDCShutdownOff.AutoSize = True
+        Me.cbDCShutdownOff.Location = New System.Drawing.Point(12, 132)
+        Me.cbDCShutdownOff.Name = "cbDCShutdownOff"
+        Me.cbDCShutdownOff.Size = New System.Drawing.Size(186, 17)
+        Me.cbDCShutdownOff.TabIndex = 98
+        Me.cbDCShutdownOff.Tag = "ignore"
+        Me.cbDCShutdownOff.Text = "Dust collector OFF on shutdown"
+        Me.cbDCShutdownOff.UseVisualStyleBackColor = True
         '
         'lblDCTopic
         '
@@ -391,11 +404,11 @@ Partial Class PluginForm
         Me.GroupBox3.Controls.Add(Me.btnSubscribe)
         Me.GroupBox3.Controls.Add(Me.Label12)
         Me.GroupBox3.Controls.Add(Me.RichTextBox2)
-        Me.GroupBox3.Location = New System.Drawing.Point(356, 147)
+        Me.GroupBox3.Location = New System.Drawing.Point(356, 167)
         Me.GroupBox3.Margin = New System.Windows.Forms.Padding(2)
         Me.GroupBox3.Name = "GroupBox3"
         Me.GroupBox3.Padding = New System.Windows.Forms.Padding(2)
-        Me.GroupBox3.Size = New System.Drawing.Size(352, 217)
+        Me.GroupBox3.Size = New System.Drawing.Size(352, 197)
         Me.GroupBox3.TabIndex = 31
         Me.GroupBox3.TabStop = False
         Me.GroupBox3.Text = "Subscribe"
@@ -474,7 +487,7 @@ Partial Class PluginForm
         Me.RichTextBox2.Location = New System.Drawing.Point(7, 126)
         Me.RichTextBox2.Margin = New System.Windows.Forms.Padding(2)
         Me.RichTextBox2.Name = "RichTextBox2"
-        Me.RichTextBox2.Size = New System.Drawing.Size(336, 85)
+        Me.RichTextBox2.Size = New System.Drawing.Size(336, 67)
         Me.RichTextBox2.TabIndex = 12
         Me.RichTextBox2.Text = ""
         '
@@ -1332,6 +1345,7 @@ Partial Class PluginForm
     Friend WithEvents Label17 As Windows.Forms.Label
     Friend WithEvents tbPort As Windows.Forms.TextBox
     Friend WithEvents cbDCOff As Windows.Forms.CheckBox
+    Friend WithEvents cbDCShutdownOff As Windows.Forms.CheckBox
     Friend WithEvents lblDCTopic As Windows.Forms.Label
     Friend WithEvents tbDCTopic As Windows.Forms.TextBox
     Friend WithEvents cbDCOn As Windows.Forms.CheckBox

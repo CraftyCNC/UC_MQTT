@@ -113,6 +113,7 @@ See [Custom LED Monitoring](#custom-led-monitoring) below.
 |---------|-------------|
 | **Dust collector ON at start of run** | When checked, the plugin publishes the ON command to the topic at right when a G-code run starts (RUN LED turns on) |
 | **Dust collector OFF at end of run** | When checked, the plugin publishes the OFF command to the topic at right when a G-code run finishes (RUN LED drops) |
+| **Dust collector OFF on shutdown** | When checked, the plugin publishes the OFF command when the plugin closes or UCCNC shuts down, so a collector left on by an interrupted run is switched off |
 | **ON: / OFF: boxes** | The command payload sent for each event. Defaults are `ON` and `OFF`; change them if your device expects different text |
 | **DustCollector Topic** | Topic that receives the dust collector commands (e.g., `DustCollector`) |
 | **DC On Test** | Sends the dust collector ON command right now (even if the start-of-run option is unchecked) to test your wiring/automation |
@@ -212,6 +213,7 @@ The plugin can automatically turn a dust collector on when a G-code run starts a
 - The plugin monitors the RUN LED (LED 54)
 - When a G-code program starts (RUN LED turns on), the plugin publishes the ON command to your configured topic
 - When a G-code program finishes (RUN LED drops after being on for longer than the update rate), the plugin publishes the OFF command to your configured topic
+- If the **Dust collector OFF on shutdown** option is checked, the OFF command is also published when the plugin closes or UCCNC shuts down, so a collector left on by an interrupted run is switched off
 - The dust collector should be configured to listen for these messages and start/shut down accordingly
 - Commands are only sent while the plugin is connected to the broker and publishing is enabled
 - If the broker connection drops during a run, the plugin keeps retrying every minute until it reconnects

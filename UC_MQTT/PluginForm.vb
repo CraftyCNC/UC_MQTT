@@ -110,6 +110,7 @@ Private goingtoclose As Boolean = False
         cbAutoConnect.Checked = My.Settings.autoConnect
         chkboxAutoEnable.Checked = My.Settings.autoEnable
         cbDCOff.Checked = My.Settings.dcOffEnabled
+        cbDCShutdownOff.Checked = My.Settings.dcShutdownOffEnabled
         tbDCTopic.Text = My.Settings.dcTopic
         cbDCOn.Checked = My.Settings.dcOnEnabled
         tbDCOnCmd.Text = My.Settings.dcOnCmd
@@ -309,6 +310,10 @@ Private goingtoclose As Boolean = False
         ' Clear the last known readings so listeners (e.g. Home Assistant) don't keep
         ' showing stale values after shutdown. Must happen while still connected.
         PublishBlankStates()
+
+        ' Switch the dust collector off if the shutdown interrupts a run; the normal
+        ' end-of-run trigger never fires in that case
+        If cbDCShutdownOff.Checked Then SendDCOffOnShutdown()
 
         ' Stop the Loop event to update the GUI
         PluginMain.LoopStop = True
@@ -525,6 +530,7 @@ Private goingtoclose As Boolean = False
             "Only sent while connected and Enabled.", cbDCOn)
         Tip("Command published to the dust collector topic when a run starts. Default ON. Change it if your relay or board expects different text.", lblDCOnCmd, tbDCOnCmd)
         Tip("Command published to the dust collector topic when a run ends. Default OFF. Change it if your relay or board expects different text.", lblDCOffCmd, tbDCOffCmd)
+        Tip("When checked, the plugin publishes the OFF command to the dust collector topic when the plugin closes or UCCNC shuts down, so a collector left on by an interrupted run is switched off.", cbDCShutdownOff)
         Tip("Sends the ON command from the box below right now (even if the start-of-run option is unchecked) to test your wiring/automation.", btnDCTestOn)
         Tip("Sends the OFF command from the box below right now (even if the end-of-run option is unchecked) to test your wiring/automation.", Button2)
 
@@ -1048,6 +1054,33 @@ Private goingtoclose As Boolean = False
         End Try
     End Sub
 
+    ' Publishes the dust collector OFF command during shutdown so a collector left on
+    ' by a run interrupted by the shutdown gets switched off. Gated by the "Dust
+    ' collector OFF on shutdown" checkbox. Deliberately avoids touching UI controls
+    ' (no status bar updates): this runs on a background thread while the form closes.
+    Private Sub SendDCOffOnShutdown()
+        If client Is Nothing OrElse Not client.IsConnected() Then Return
+
+        Dim DCTopic As String = tbDCTopic.Text.Trim()
+        If DCTopic.Length = 0 Then
+            LogInfo("Dust collector topic is empty - shutdown OFF command not sent")
+            Return
+        End If
+
+        Dim command As String = tbDCOffCmd.Text.Trim()
+        If command.Length = 0 Then
+            LogInfo("Dust collector OFF command is empty - not sent")
+            Return
+        End If
+
+        Try
+            client.Publish(DCTopic, Encoding.UTF8.GetBytes(command), SelectedQos(cbQOS), False)
+            LogInfo("Published dust collector OFF command on shutdown")
+        Catch ex As Exception
+            LogError("Dust collector OFF on shutdown failed", ex)
+        End Try
+    End Sub
+
     Public Sub faultcheck()
 
         If ChkBoxEstop.Checked Then
@@ -1390,6 +1423,7 @@ Private goingtoclose As Boolean = False
         My.Settings.autoConnect = cbAutoConnect.Checked
         My.Settings.autoEnable = chkboxAutoEnable.Checked
         My.Settings.dcOffEnabled = cbDCOff.Checked
+        My.Settings.dcShutdownOffEnabled = cbDCShutdownOff.Checked
         My.Settings.dcTopic = tbDCTopic.Text
         My.Settings.dcOnEnabled = cbDCOn.Checked
         My.Settings.dcOnCmd = tbDCOnCmd.Text

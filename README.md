@@ -42,7 +42,7 @@ Each of the entities above is announced as a retained `sensor` (QoS 1) on
 `homeassistant/sensor/<machine>/<entity>/config`, with `state_topic` set to the matching state topic and a device named `<machine>`. Enabled custom LED rows (led1_state through led5_state) are also announced.
 
 ### Other topics
-- `DustCollector` can publish `ON` when a G-code program starts and `OFF` when it finishes (both optional; command text and topic are configurable, and the UI has DC On/Off Test buttons).
+- `DustCollector` can publish `ON` when a G-code program starts and `OFF` when it finishes or the plugin shuts down (all optional; command text and topic are configurable, and the UI has DC On/Off Test buttons).
 
   The author runs a dust collector that also listens on MQTT on the `DustCollector` topic. It is switched on manually; the plugin sends `OFF` automatically when a program finishes, so the dust collector shuts down after a long unsupervised run. The dust collector itself is not part of this repo; if you don't have one, the message is harmless and can be ignored.
 - The plugin's test tab can subscribe to, publish to and clear any topic you enter.

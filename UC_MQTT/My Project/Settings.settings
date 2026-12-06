@@ -41,5 +41,8 @@
     <Setting Name="dcOffCmd" Type="System.String" Scope="User">
       <Value Profile="(Default)">OFF</Value>
     </Setting>
+    <Setting Name="dcShutdownOffEnabled" Type="System.Boolean" Scope="User">
+      <Value Profile="(Default)">False</Value>
+    </Setting>
   </Settings>
 </SettingsFile>
