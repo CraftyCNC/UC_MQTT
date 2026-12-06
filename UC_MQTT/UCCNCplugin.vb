@@ -76,6 +76,25 @@ Public Class UCCNCplugin
         End Set
     End Property
 
+    ' Thread-safe runstarted flag. Raised on the idle-to-running transition of the RUN LED
+    ' (not debounced, so the dust collector turns on as soon as the cycle begins) and
+    ' consumed (reset) by the form's update timer.
+    Private _runstarted As Boolean = False
+    Private _runstartedLock As New Object()
+
+    Public Property runstarted As Boolean
+        Get
+            SyncLock _runstartedLock
+                Return _runstarted
+            End SyncLock
+        End Get
+        Set(value As Boolean)
+            SyncLock _runstartedLock
+                _runstarted = value
+            End SyncLock
+        End Set
+    End Property
+
     Private _swenab As New Stopwatch
     Private _swdisab As New Stopwatch
     Private incycle As Boolean = False
@@ -160,6 +179,11 @@ Public Class UCCNCplugin
             ' time delay (so very short runs are ignored), then drop. filefinished is raised
             ' once at that moment and consumed by the form's update timer.
             If Not lastrunning And running Then ' LED 54 just went from off to on
+                ' Raise the start-of-run event right away (not debounced like the
+                ' end-of-run event) so the dust collector turns on as soon as the
+                ' cycle begins, before cutting starts producing dust.
+                runstarted = True
+
                 _swenab.Start()
 
                 _swdisab.Stop()

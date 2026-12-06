@@ -31,15 +31,20 @@ Partial Class PluginForm
         Me.chkboxAutoEnable = New System.Windows.Forms.CheckBox()
         Me.btnEngableToggle = New System.Windows.Forms.Button()
         Me.Panel1 = New System.Windows.Forms.Panel()
-        Me.Button2 = New System.Windows.Forms.Button()
         Me.GroupBox4 = New System.Windows.Forms.GroupBox()
         Me.Label5 = New System.Windows.Forms.Label()
+        Me.Button2 = New System.Windows.Forms.Button()
         Me.Button1 = New System.Windows.Forms.Button()
         Me.cbAutoConnect = New System.Windows.Forms.CheckBox()
         Me.tbMachineTopic = New System.Windows.Forms.TextBox()
         Me.cbDCOff = New System.Windows.Forms.CheckBox()
         Me.lblDCTopic = New System.Windows.Forms.Label()
         Me.tbDCTopic = New System.Windows.Forms.TextBox()
+        Me.cbDCOn = New System.Windows.Forms.CheckBox()
+        Me.lblDCOnCmd = New System.Windows.Forms.Label()
+        Me.tbDCOnCmd = New System.Windows.Forms.TextBox()
+        Me.lblDCOffCmd = New System.Windows.Forms.Label()
+        Me.tbDCOffCmd = New System.Windows.Forms.TextBox()
         Me.GroupBox3 = New System.Windows.Forms.GroupBox()
         Me.btnClear = New System.Windows.Forms.Button()
         Me.Label10 = New System.Windows.Forms.Label()
@@ -218,15 +223,6 @@ Partial Class PluginForm
         Me.Panel1.Size = New System.Drawing.Size(763, 440)
         Me.Panel1.TabIndex = 29
         '
-        'Button2
-        '
-        Me.Button2.Location = New System.Drawing.Point(209, 102)
-        Me.Button2.Name = "Button2"
-        Me.Button2.Size = New System.Drawing.Size(75, 23)
-        Me.Button2.TabIndex = 88
-        Me.Button2.Text = "DC Off Test"
-        Me.Button2.UseVisualStyleBackColor = True
-        '
         'GroupBox4
         '
         Me.GroupBox4.Controls.Add(Me.Label5)
@@ -237,6 +233,11 @@ Partial Class PluginForm
         Me.GroupBox4.Controls.Add(Me.cbDCOff)
         Me.GroupBox4.Controls.Add(Me.lblDCTopic)
         Me.GroupBox4.Controls.Add(Me.tbDCTopic)
+        Me.GroupBox4.Controls.Add(Me.cbDCOn)
+        Me.GroupBox4.Controls.Add(Me.lblDCOnCmd)
+        Me.GroupBox4.Controls.Add(Me.tbDCOnCmd)
+        Me.GroupBox4.Controls.Add(Me.lblDCOffCmd)
+        Me.GroupBox4.Controls.Add(Me.tbDCOffCmd)
         Me.GroupBox4.Location = New System.Drawing.Point(348, 8)
         Me.GroupBox4.Name = "GroupBox4"
         Me.GroupBox4.Size = New System.Drawing.Size(366, 134)
@@ -253,6 +254,15 @@ Partial Class PluginForm
         Me.Label5.Size = New System.Drawing.Size(82, 13)
         Me.Label5.TabIndex = 22
         Me.Label5.Text = "Machine Name:"
+        '
+        'Button2
+        '
+        Me.Button2.Location = New System.Drawing.Point(210, 70)
+        Me.Button2.Name = "Button2"
+        Me.Button2.Size = New System.Drawing.Size(75, 23)
+        Me.Button2.TabIndex = 88
+        Me.Button2.Text = "DC Off Test"
+        Me.Button2.UseVisualStyleBackColor = True
         '
         'Button1
         '
@@ -288,7 +298,7 @@ Partial Class PluginForm
         'cbDCOff
         '
         Me.cbDCOff.AutoSize = True
-        Me.cbDCOff.Location = New System.Drawing.Point(27, 107)
+        Me.cbDCOff.Location = New System.Drawing.Point(12, 112)
         Me.cbDCOff.Name = "cbDCOff"
         Me.cbDCOff.Size = New System.Drawing.Size(177, 17)
         Me.cbDCOff.TabIndex = 88
@@ -299,7 +309,7 @@ Partial Class PluginForm
         'lblDCTopic
         '
         Me.lblDCTopic.AutoSize = True
-        Me.lblDCTopic.Location = New System.Drawing.Point(12, 81)
+        Me.lblDCTopic.Location = New System.Drawing.Point(12, 74)
         Me.lblDCTopic.Name = "lblDCTopic"
         Me.lblDCTopic.Size = New System.Drawing.Size(103, 13)
         Me.lblDCTopic.TabIndex = 89
@@ -307,11 +317,58 @@ Partial Class PluginForm
         '
         'tbDCTopic
         '
-        Me.tbDCTopic.Location = New System.Drawing.Point(116, 77)
+        Me.tbDCTopic.Location = New System.Drawing.Point(116, 70)
         Me.tbDCTopic.Name = "tbDCTopic"
-        Me.tbDCTopic.Size = New System.Drawing.Size(100, 20)
+        Me.tbDCTopic.Size = New System.Drawing.Size(90, 20)
         Me.tbDCTopic.TabIndex = 90
         Me.tbDCTopic.Tag = "ignore"
+        '
+        'cbDCOn
+        '
+        Me.cbDCOn.AutoSize = True
+        Me.cbDCOn.Location = New System.Drawing.Point(12, 92)
+        Me.cbDCOn.Name = "cbDCOn"
+        Me.cbDCOn.Size = New System.Drawing.Size(175, 17)
+        Me.cbDCOn.TabIndex = 92
+        Me.cbDCOn.Tag = "ignore"
+        Me.cbDCOn.Text = "Dust collector ON at start of run"
+        Me.cbDCOn.UseVisualStyleBackColor = True
+        '
+        'lblDCOnCmd
+        '
+        Me.lblDCOnCmd.AutoSize = True
+        Me.lblDCOnCmd.Location = New System.Drawing.Point(233, 96)
+        Me.lblDCOnCmd.Name = "lblDCOnCmd"
+        Me.lblDCOnCmd.Size = New System.Drawing.Size(49, 13)
+        Me.lblDCOnCmd.TabIndex = 93
+        Me.lblDCOnCmd.Text = "ON Msg:"
+        '
+        'tbDCOnCmd
+        '
+        Me.tbDCOnCmd.Location = New System.Drawing.Point(288, 92)
+        Me.tbDCOnCmd.Name = "tbDCOnCmd"
+        Me.tbDCOnCmd.Size = New System.Drawing.Size(72, 20)
+        Me.tbDCOnCmd.TabIndex = 94
+        Me.tbDCOnCmd.Tag = "ignore"
+        Me.tbDCOnCmd.Text = "ON"
+        '
+        'lblDCOffCmd
+        '
+        Me.lblDCOffCmd.AutoSize = True
+        Me.lblDCOffCmd.Location = New System.Drawing.Point(233, 116)
+        Me.lblDCOffCmd.Name = "lblDCOffCmd"
+        Me.lblDCOffCmd.Size = New System.Drawing.Size(53, 13)
+        Me.lblDCOffCmd.TabIndex = 95
+        Me.lblDCOffCmd.Text = "OFF Msg:"
+        '
+        'tbDCOffCmd
+        '
+        Me.tbDCOffCmd.Location = New System.Drawing.Point(288, 112)
+        Me.tbDCOffCmd.Name = "tbDCOffCmd"
+        Me.tbDCOffCmd.Size = New System.Drawing.Size(72, 20)
+        Me.tbDCOffCmd.TabIndex = 96
+        Me.tbDCOffCmd.Tag = "ignore"
+        Me.tbDCOffCmd.Text = "OFF"
         '
         'GroupBox3
         '
@@ -375,7 +432,6 @@ Partial Class PluginForm
         Me.ComboBox6.DropDownStyle = System.Windows.Forms.ComboBoxStyle.DropDownList
         Me.ComboBox6.FormattingEnabled = True
         Me.ComboBox6.Items.AddRange(New Object() {"At most once (0)", "At least once (1)", "Exactly once (2)"})
-        Me.ComboBox6.SelectedIndex = 0
         Me.ComboBox6.Location = New System.Drawing.Point(7, 79)
         Me.ComboBox6.Margin = New System.Windows.Forms.Padding(2)
         Me.ComboBox6.Name = "ComboBox6"
@@ -632,7 +688,6 @@ Partial Class PluginForm
         Me.cbQOS.DropDownStyle = System.Windows.Forms.ComboBoxStyle.DropDownList
         Me.cbQOS.FormattingEnabled = True
         Me.cbQOS.Items.AddRange(New Object() {"At most once (0)", "At least once (1)", "Exactly once (2)"})
-        Me.cbQOS.SelectedIndex = 0
         Me.cbQOS.Location = New System.Drawing.Point(4, 89)
         Me.cbQOS.Margin = New System.Windows.Forms.Padding(2)
         Me.cbQOS.Name = "cbQOS"
@@ -1268,6 +1323,11 @@ Partial Class PluginForm
     Friend WithEvents cbDCOff As Windows.Forms.CheckBox
     Friend WithEvents lblDCTopic As Windows.Forms.Label
     Friend WithEvents tbDCTopic As Windows.Forms.TextBox
+    Friend WithEvents cbDCOn As Windows.Forms.CheckBox
+    Friend WithEvents lblDCOnCmd As Windows.Forms.Label
+    Friend WithEvents tbDCOnCmd As Windows.Forms.TextBox
+    Friend WithEvents lblDCOffCmd As Windows.Forms.Label
+    Friend WithEvents tbDCOffCmd As Windows.Forms.TextBox
     Friend WithEvents cbUseLogin As Windows.Forms.CheckBox
     Friend WithEvents lblUser As Windows.Forms.Label
     Friend WithEvents tbUser As Windows.Forms.TextBox

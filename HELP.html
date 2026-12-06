@@ -395,15 +395,23 @@
                 </thead>
                 <tbody>
                     <tr>
-                        <td><strong>Send OFF command when run finishes</strong></td>
-                        <td>When checked, the plugin publishes <code>OFF</code> to the topic at right when a G-code run finishes (RUN LED drops)</td>
+                        <td><strong>Dust collector ON at start of run</strong></td>
+                        <td>When checked, the plugin publishes the ON command to the topic at right when a G-code run starts (RUN LED turns on)</td>
                     </tr>
                     <tr>
-                        <td><strong>Topic</strong></td>
-                        <td>Topic that receives the dust collector OFF command (e.g., <code>DustCollector</code>). Payload is the text <code>OFF</code>.</td>
+                        <td><strong>Dust collector OFF at end of run</strong></td>
+                        <td>When checked, the plugin publishes the OFF command to the topic at right when a G-code run finishes (RUN LED drops)</td>
                     </tr>
                     <tr>
-                        <td><strong>Send OFF now</strong></td>
+                        <td><strong>ON: / OFF: boxes</strong></td>
+                        <td>The command payload sent for each event. Defaults are <code>ON</code> and <code>OFF</code>; change them if your device expects different text</td>
+                    </tr>
+                    <tr>
+                        <td><strong>DustCollector Topic</strong></td>
+                        <td>Topic that receives the dust collector commands (e.g., <code>DustCollector</code>)</td>
+                    </tr>
+                    <tr>
+                        <td><strong>DC Off Test</strong></td>
                         <td>Sends the dust collector OFF command right now (even if the end-of-run option is unchecked) to test your wiring/automation</td>
                     </tr>
                 </tbody>
@@ -490,24 +498,27 @@
 
         <div class="section" id="dust-collector-integration">
             <h2>Dust Collector Integration</h2>
-            <p>The plugin can automatically send an <code>OFF</code> command to a dust collector when a G-code run finishes.</p>
-            
+            <p>The plugin can automatically turn a dust collector on when a G-code run starts and off when it finishes, by publishing <code>ON</code>/<code>OFF</code> commands to a topic you configure.</p>
+
             <h3>Setup</h3>
             <ol>
-                <li>On the Message Setup tab, check <strong>Send OFF command when run finishes</strong></li>
+                <li>On the Message Setup tab, check <strong>Dust collector ON at start of run</strong> and/or <strong>Dust collector OFF at end of run</strong></li>
                 <li>Enter the topic your dust collector listens to (e.g., <code>DustCollector</code>)</li>
-                <li>Click <strong>Send OFF now</strong> to test your wiring/automation</li>
+                <li>Adjust the <strong>ON:</strong> and <strong>OFF:</strong> command boxes if your device expects different text (defaults are <code>ON</code> and <code>OFF</code>)</li>
+                <li>Click <strong>DC Off Test</strong> to test your wiring/automation</li>
             </ol>
-            
+
             <h3>How It Works</h3>
             <ul>
                 <li>The plugin monitors the RUN LED (LED 54)</li>
-                <li>When a G-code program finishes (RUN LED drops after being on for longer than the update rate), the plugin publishes <code>OFF</code> to your configured topic</li>
-                <li>The dust collector should be configured to listen for this message and shut down</li>
+                <li>When a G-code program starts (RUN LED turns on), the plugin publishes the ON command to your configured topic</li>
+                <li>When a G-code program finishes (RUN LED drops after being on for longer than the update rate), the plugin publishes the OFF command to your configured topic</li>
+                <li>The dust collector should be configured to listen for these messages and start/shut down accordingly</li>
+                <li>Commands are only sent while the plugin is connected to the broker and publishing is enabled</li>
             </ul>
-            
+
             <div class="note">
-                <strong>Note:</strong> The dust collector itself is not part of this plugin. If you don't have one, the message is harmless and can be ignored.
+                <strong>Note:</strong> The dust collector itself is not part of this plugin. If you don't have one, the messages are harmless and can be ignored.
             </div>
         </div>
 
@@ -649,7 +660,7 @@
             
             <h3>Other Topics</h3>
             <ul>
-                <li><strong>Dust Collector</strong> — Publishes <code>OFF</code> to your configured topic (e.g., <code>DustCollector</code>) when a G-code run finishes</li>
+                <li><strong>Dust Collector</strong> — Publishes <code>ON</code>/<code>OFF</code> commands to your configured topic (e.g., <code>DustCollector</code>) when a G-code run starts/finishes</li>
                 <li><strong>Test Topics</strong> — Any topic you enter on the Test tab</li>
             </ul>
         </div>

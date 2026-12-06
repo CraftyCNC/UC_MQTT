@@ -32,5 +32,14 @@
     <Setting Name="dcTopic" Type="System.String" Scope="User">
       <Value Profile="(Default)">DustCollector</Value>
     </Setting>
+    <Setting Name="dcOnEnabled" Type="System.Boolean" Scope="User">
+      <Value Profile="(Default)">False</Value>
+    </Setting>
+    <Setting Name="dcOnCmd" Type="System.String" Scope="User">
+      <Value Profile="(Default)">ON</Value>
+    </Setting>
+    <Setting Name="dcOffCmd" Type="System.String" Scope="User">
+      <Value Profile="(Default)">OFF</Value>
+    </Setting>
   </Settings>
 </SettingsFile>

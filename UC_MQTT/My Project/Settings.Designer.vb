@@ -173,6 +173,42 @@ Namespace My
                 Me("dcTopic") = value
             End Set
         End Property
+        
+        <Global.System.Configuration.UserScopedSettingAttribute(),  _
+         Global.System.Diagnostics.DebuggerNonUserCodeAttribute(),  _
+         Global.System.Configuration.DefaultSettingValueAttribute("False")>  _
+        Public Property dcOnEnabled() As Boolean
+            Get
+                Return CType(Me("dcOnEnabled"),Boolean)
+            End Get
+            Set
+                Me("dcOnEnabled") = value
+            End Set
+        End Property
+        
+        <Global.System.Configuration.UserScopedSettingAttribute(),  _
+         Global.System.Diagnostics.DebuggerNonUserCodeAttribute(),  _
+         Global.System.Configuration.DefaultSettingValueAttribute("ON")>  _
+        Public Property dcOnCmd() As String
+            Get
+                Return CType(Me("dcOnCmd"),String)
+            End Get
+            Set
+                Me("dcOnCmd") = value
+            End Set
+        End Property
+        
+        <Global.System.Configuration.UserScopedSettingAttribute(),  _
+         Global.System.Diagnostics.DebuggerNonUserCodeAttribute(),  _
+         Global.System.Configuration.DefaultSettingValueAttribute("OFF")>  _
+        Public Property dcOffCmd() As String
+            Get
+                Return CType(Me("dcOffCmd"),String)
+            End Get
+            Set
+                Me("dcOffCmd") = value
+            End Set
+        End Property
     End Class
 End Namespace
 

@@ -101,6 +101,9 @@ Private goingtoclose As Boolean = False
         chkboxAutoEnable.Checked = My.Settings.autoEnable
         cbDCOff.Checked = My.Settings.dcOffEnabled
         tbDCTopic.Text = My.Settings.dcTopic
+        cbDCOn.Checked = My.Settings.dcOnEnabled
+        tbDCOnCmd.Text = My.Settings.dcOnCmd
+        tbDCOffCmd.Text = My.Settings.dcOffCmd
         cbUseLogin.Checked = My.Settings.useLogin
         tbUser.Text = My.Settings.MqttUser
         tbPassword.Text = UnprotectPassword(My.Settings.MqttPassword)
@@ -495,10 +498,14 @@ Private goingtoclose As Boolean = False
         Tip("Publishes Home Assistant MQTT Discovery messages so the machine's sensors appear automatically in Home Assistant." & vbCrLf &
             "You must be connected to the broker first.", Button1)
         Tip("Connect to the broker automatically when UCCNC starts and loads this plugin.", cbAutoConnect)
-        Tip("When checked, the plugin publishes OFF to the topic at right when a G-code run finishes (RUN LED drops)." & vbCrLf &
+        Tip("When checked, the plugin publishes the OFF command below to the topic at right when a G-code run finishes (RUN LED drops)." & vbCrLf &
             "Uncheck it if you do not want the dust collector command sent. Only sent while connected and Enabled.", cbDCOff)
-        Tip("Topic that receives the dust collector OFF command, for example DustCollector. Payload is the text OFF.", lblDCTopic, tbDCTopic)
-        Tip("Sends the dust collector OFF command right now (even if the end-of-run option is unchecked) to test your wiring/automation.", Button2)
+        Tip("Topic that receives the dust collector commands, for example DustCollector. The payload is the command text from the ON/OFF boxes.", lblDCTopic, tbDCTopic)
+        Tip("When checked, the plugin publishes the ON command below to the topic at right as soon as a G-code run starts (RUN LED turns on)." & vbCrLf &
+            "Only sent while connected and Enabled.", cbDCOn)
+        Tip("Command published to the dust collector topic when a run starts. Default ON. Change it if your relay or board expects different text.", lblDCOnCmd, tbDCOnCmd)
+        Tip("Command published to the dust collector topic when a run ends. Default OFF. Change it if your relay or board expects different text.", lblDCOffCmd, tbDCOffCmd)
+        Tip("Sends the OFF command from the box below right now (even if the end-of-run option is unchecked) to test your wiring/automation.", Button2)
 
         ' ---- Publish test
         Tip("Topic to publish the test message to.", Label15, tbTestTopic)
@@ -822,10 +829,20 @@ Private goingtoclose As Boolean = False
 
         faultcheck()
 
+        If PluginMain.runstarted = True Then
+
+            If cbDCOn.Checked Then
+                SendDCCommand(tbDCOnCmd.Text)
+            End If
+
+            PluginMain.runstarted = False
+
+        End If
+
         If PluginMain.filefinished = True Then
 
             If cbDCOff.Checked Then
-                DC_CommandOFF()
+                SendDCCommand(tbDCOffCmd.Text)
             End If
 
             PluginMain.filefinished = False
@@ -834,23 +851,32 @@ Private goingtoclose As Boolean = False
 
     End Sub
 
-    Private Sub DC_CommandOFF()
+    ' Publishes the given command text to the dust collector topic.
+    ' Used for both the start-of-run (ON) and end-of-run (OFF) commands.
+    Private Sub SendDCCommand(ByVal command As String)
 
         If (client IsNot Nothing AndAlso client.IsConnected()) Then
             Dim DCTopic As String = tbDCTopic.Text.Trim()
             If DCTopic.Length = 0 Then
-                ToolStripStatusLabel1.Text = "Dust collector topic is empty - OFF not sent"
+                ToolStripStatusLabel1.Text = "Dust collector topic is empty - command not sent"
+                Return
+            End If
+
+            If command Is Nothing Then command = ""
+            command = command.Trim()
+            If command.Length = 0 Then
+                ToolStripStatusLabel1.Text = "Dust collector command is empty - not sent"
                 Return
             End If
 
             Try
                 Dim Qos As Byte = SelectedQos(cbQOS)
-                client.Publish(DCTopic, Encoding.UTF8.GetBytes("OFF"), Qos, False)
+                client.Publish(DCTopic, Encoding.UTF8.GetBytes(command), Qos, False)
                 ToolStripStatusLabel1.Text = "Publish to " + "{" + DCTopic + "}"
             Catch ex As Exception
                 ' No modal dialog: this also runs automatically from timerUpdate_Tick
-                ToolStripStatusLabel1.Text = "Dust collector OFF failed: " & ex.Message
-                LogError("Dust collector OFF command failed", ex)
+                ToolStripStatusLabel1.Text = "Dust collector command failed: " & ex.Message
+                LogError("Dust collector command failed: " & command, ex)
             End Try
 
         Else
@@ -1229,6 +1255,9 @@ Private goingtoclose As Boolean = False
         My.Settings.autoEnable = chkboxAutoEnable.Checked
         My.Settings.dcOffEnabled = cbDCOff.Checked
         My.Settings.dcTopic = tbDCTopic.Text
+        My.Settings.dcOnEnabled = cbDCOn.Checked
+        My.Settings.dcOnCmd = tbDCOnCmd.Text
+        My.Settings.dcOffCmd = tbDCOffCmd.Text
         My.Settings.useLogin = cbUseLogin.Checked
         My.Settings.MqttUser = tbUser.Text
         My.Settings.MqttPassword = ProtectPassword(tbPassword.Text)
@@ -1292,7 +1321,7 @@ Private goingtoclose As Boolean = False
     End Sub
 
     Private Sub Button2_Click(sender As Object, e As EventArgs) Handles Button2.Click
-        DC_CommandOFF()
+        SendDCCommand(tbDCOffCmd.Text)
     End Sub
 
 End Class

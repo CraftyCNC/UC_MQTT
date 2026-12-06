@@ -111,9 +111,11 @@ See [Custom LED Monitoring](#custom-led-monitoring) below.
 
 | Setting | Description |
 |---------|-------------|
-| **Send OFF command when run finishes** | When checked, the plugin publishes `OFF` to the topic at right when a G-code run finishes (RUN LED drops) |
-| **Topic** | Topic that receives the dust collector OFF command (e.g., `DustCollector`). Payload is the text `OFF`. |
-| **Send OFF now** | Sends the dust collector OFF command right now (even if the end-of-run option is unchecked) to test your wiring/automation |
+| **Dust collector ON at start of run** | When checked, the plugin publishes the ON command to the topic at right when a G-code run starts (RUN LED turns on) |
+| **Dust collector OFF at end of run** | When checked, the plugin publishes the OFF command to the topic at right when a G-code run finishes (RUN LED drops) |
+| **ON: / OFF: boxes** | The command payload sent for each event. Defaults are `ON` and `OFF`; change them if your device expects different text |
+| **DustCollector Topic** | Topic that receives the dust collector commands (e.g., `DustCollector`) |
+| **DC Off Test** | Sends the dust collector OFF command right now (even if the end-of-run option is unchecked) to test your wiring/automation |
 
 ## Custom LED Monitoring
 
@@ -190,21 +192,24 @@ If you prefer to configure sensors manually in Home Assistant, use the MQTT topi
 
 ## Dust Collector Integration
 
-The plugin can automatically send an `OFF` command to a dust collector when a G-code run finishes.
+The plugin can automatically turn a dust collector on when a G-code run starts and off when it finishes, by publishing `ON`/`OFF` commands to a topic you configure.
 
 ### Setup
 
-1. On the Message Setup tab, check **Send OFF command when run finishes**
+1. On the Message Setup tab, check **Dust collector ON at start of run** and/or **Dust collector OFF at end of run**
 2. Enter the topic your dust collector listens to (e.g., `DustCollector`)
-3. Click **Send OFF now** to test your wiring/automation
+3. Adjust the **ON:** and **OFF:** command boxes if your device expects different text (defaults are `ON` and `OFF`)
+4. Click **DC Off Test** to test your wiring/automation
 
 ### How It Works
 
 - The plugin monitors the RUN LED (LED 54)
-- When a G-code program finishes (RUN LED drops after being on for longer than the update rate), the plugin publishes `OFF` to your configured topic
-- The dust collector should be configured to listen for this message and shut down
+- When a G-code program starts (RUN LED turns on), the plugin publishes the ON command to your configured topic
+- When a G-code program finishes (RUN LED drops after being on for longer than the update rate), the plugin publishes the OFF command to your configured topic
+- The dust collector should be configured to listen for these messages and start/shut down accordingly
+- Commands are only sent while the plugin is connected to the broker and publishing is enabled
 
-**Note:** The dust collector itself is not part of this plugin. If you don't have one, the message is harmless and can be ignored.
+**Note:** The dust collector itself is not part of this plugin. If you don't have one, the messages are harmless and can be ignored.
 
 ## Testing and Troubleshooting
 
@@ -294,7 +299,7 @@ homeassistant/sensor/<machine>/<entity>/config
 
 ### Other Topics
 
-- **Dust Collector** — Publishes `OFF` to your configured topic (e.g., `DustCollector`) when a G-code run finishes
+- **Dust Collector** — Publishes `ON`/`OFF` commands to your configured topic (e.g., `DustCollector`) when a G-code run starts/finishes
 - **Test Topics** — Any topic you enter on the Test tab
 
 ## Settings Persistence
