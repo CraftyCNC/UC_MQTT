@@ -754,8 +754,10 @@ Private goingtoclose As Boolean = False
         Dim discoveryTopic As String = "homeassistant/sensor/" & devicename & "/" & entityname & "/config"
         Dim stateTopic As String = devicename & "/" & entityname & "/state"
 
-        ' Build the payload as a dictionary so empty/absent values can be omitted:
-        ' Home Assistant rejects empty strings for device_class/unit_of_measurement
+        ' Keep the payload minimal: the original author removed device_class and
+        ' unit_of_measurement "based on testing", and re-adding them broke HA entity
+        ' registration for current_line/percent_complete. Don't reintroduce them
+        ' without verifying against a live Home Assistant first.
         Dim payload As New Dictionary(Of String, Object) From {
             {"name", entityname},
             {"unique_id", uniqueId},
@@ -768,11 +770,6 @@ Private goingtoclose As Boolean = False
                 {"model", "UC_MQTT"}
             }}
         }
-
-        Dim deviceClass As String = GetDeviceClass(entityname)
-        If deviceClass.Length > 0 Then payload("device_class") = deviceClass
-        Dim unit As String = GetUnitOfMeasurement(entityname)
-        If unit.Length > 0 Then payload("unit_of_measurement") = unit
 
         Dim jsonPayload As String = Newtonsoft.Json.JsonConvert.SerializeObject(payload)
         Dim payloadBytes As Byte() = Encoding.UTF8.GetBytes(jsonPayload)
@@ -789,30 +786,7 @@ Private goingtoclose As Boolean = False
 
     End Sub
 
-    ' Helper functions for HA discovery payload.
-    ' Return "" when the key should be omitted from the discovery config.
-    ' Note: run_time has no device_class/unit because UCCNC field 898 (Worktimer)
-    ' delivers a formatted time string, not a number of seconds.
-    Private Function GetDeviceClass(entityname As String) As String
-        Select Case entityname
-            Case "current_line", "percent_complete"
-                Return "measurement"
-            Case Else
-                Return ""
-        End Select
-    End Function
-
-    Private Function GetUnitOfMeasurement(entityname As String) As String
-        Select Case entityname
-            Case "current_line"
-                Return "lines"
-            Case "percent_complete"
-                Return "%"
-            Case Else
-                Return ""
-        End Select
-    End Function
-
+    ' Icon for a discovery entity; the mdi: prefix selects a Material Design Icons glyph in HA.
     Private Function GetIcon(entityname As String) As String
         Select Case entityname
             Case "estop_status"
