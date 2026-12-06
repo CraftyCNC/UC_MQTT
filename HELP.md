@@ -229,7 +229,7 @@ This tab lets you manually publish and subscribe to MQTT topics for testing.
 3. Select QoS (0, 1, or 2)
 4. Click **Publish Test**
 
-**Clear Retained Message:** Click **Clear Test** to publish an empty message to the test topic, which clears any retained message there.
+**Clear Retained Message:** Click **Delete Test** to publish an empty retained message to the test topic, which clears any retained message there.
 
 ### Subscribing to Topics
 
@@ -237,6 +237,8 @@ This tab lets you manually publish and subscribe to MQTT topics for testing.
 2. Select QoS (0, 1, or 2)
 3. Click **Subscribe**
 4. Received messages appear in the box below
+
+Subscriptions are re-applied automatically after a reconnect, so you don't need to subscribe again manually.
 
 **MQTT Wildcards:**
 - `+` matches one level (e.g., `test/+/status` matches `test/machine1/status` and `test/machine2/status`)

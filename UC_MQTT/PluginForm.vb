@@ -35,6 +35,11 @@ Private goingtoclose As Boolean = False
     Dim ReceivedMessages As StringBuilder = New StringBuilder(4096)
     Dim receivedMessagesLock As New Object() ' Thread safety for ReceivedMessages StringBuilder
 
+    ' Topics the user subscribed to, with their QoS. Re-applied after every successful
+    ' (re)connection, because M2Mqtt ties subscriptions to the client instance and
+    ' Connect() builds a new client each time. Touched on the UI thread only.
+    Private Subscriptions As New Dictionary(Of String, Byte)
+
     Dim deviceName As String = My.Settings.MachineName
 
     ' Reconnection state
@@ -396,6 +401,8 @@ Private goingtoclose As Boolean = False
                 persistentReconnect = False
                 If reconnectTimer IsNot Nothing Then reconnectTimer.Stop()
                 LogInfo($"Connected to broker {tbBroker.Text}:{BrokerPort}")
+                ' This is a new client instance, so re-send any subscriptions the user made
+                ResubscribeAll()
             Else
                 ToolStripStatusLabel1.Text = "Disconnected"
                 LogError("Connection failed", New Exception("Client not connected after Connect() call"))
@@ -528,7 +535,7 @@ Private goingtoclose As Boolean = False
         ' ---- Subscribe
         Tip("Topic to listen to. MQTT wildcards work: + matches one level, # matches everything below.", Label10, TextBox3)
         Tip("Quality of Service requested for the subscription (0, 1 or 2).", Label11, ComboBox6)
-        Tip("Subscribe to the topic. Received messages are listed below.", btnSubscribe)
+        Tip("Subscribe to the topic. Received messages are listed below. Subscriptions are re-applied automatically after a reconnect.", btnSubscribe)
         Tip("Clear the received-messages box.", btnClear)
         Tip("Messages received on subscribed topics appear here.", Label12, RichTextBox2)
 
@@ -707,6 +714,8 @@ Private goingtoclose As Boolean = False
                     Dim Topic() As String = {TextBox3.Text}
                     Dim Qos() As Byte = {SelectedQos(ComboBox6)}
                     client.Subscribe(Topic, Qos)
+                    ' Remember it so it is re-applied after any reconnect (new client = lost subscription)
+                    Subscriptions(TextBox3.Text) = Qos(0)
                     ToolStripStatusLabel1.Text = "Subscribe to " + "{" + TextBox3.Text + "}"
 
                 Catch ex As Exception
@@ -722,6 +731,32 @@ Private goingtoclose As Boolean = False
             ToolStripStatusLabel1.Text = "Disconnected !! subscription procedure is not valid"
         End If
 
+    End Sub
+
+    ' Re-sends every remembered subscription after a (re)connection. M2Mqtt ties
+    ' subscriptions to the client instance and Connect() builds a new client every
+    ' time, so without this the Subscribe tab silently stops receiving after any
+    ' reconnect. Called from Connect()'s success path only (UI thread).
+    Private Sub ResubscribeAll()
+        If Subscriptions.Count = 0 Then Return
+
+        Try
+            Dim topics(Subscriptions.Count - 1) As String
+            Dim qosLevels(Subscriptions.Count - 1) As Byte
+            Dim i As Integer = 0
+            For Each kvp As KeyValuePair(Of String, Byte) In Subscriptions
+                topics(i) = kvp.Key
+                qosLevels(i) = kvp.Value
+                i += 1
+            Next
+
+            client.Subscribe(topics, qosLevels)
+            LogInfo($"Re-subscribed to {Subscriptions.Count} topic(s) after connection")
+        Catch ex As Exception
+            ' A failed re-subscribe must not break the connection itself; log it so
+            ' the user can press Subscribe again if needed
+            LogError("Re-subscribe after connect failed", ex)
+        End Try
     End Sub
 
     Private Sub Publish(sender As Object, e As EventArgs) Handles btnPublish.Click
@@ -751,7 +786,10 @@ Private goingtoclose As Boolean = False
             'If (tbMachineTopic.Text.Length <> 0) Then
             Try
                     Dim Qos As Byte = SelectedQos(cbQOS)
-                    client.Publish(tbTestTopic.Text, Encoding.UTF8.GetBytes(""), Qos, False)
+                    ' An empty payload with Retain=True is what actually removes a retained
+                    ' message from the broker; Retain=False would only publish an empty
+                    ' message and leave the retained value in place
+                    client.Publish(tbTestTopic.Text, Encoding.UTF8.GetBytes(""), Qos, True)
                     ToolStripStatusLabel1.Text = "Cleared topic of " + "{" + tbTestTopic.Text + "}"
                 Catch ex As Exception
                     ToolStripStatusLabel1.Text = "Clear topic error: " & ex.Message
