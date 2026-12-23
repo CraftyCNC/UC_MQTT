@@ -1,5 +1,7 @@
 .vs/
+.qwen/
 UC_MQTT/bin/
+bin/*.dll.config
 obj/
 packages/
 *.suo
