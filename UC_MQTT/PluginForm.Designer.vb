@@ -489,6 +489,8 @@ Partial Class PluginForm
         Me.RichTextBox2.Name = "RichTextBox2"
         Me.RichTextBox2.Size = New System.Drawing.Size(336, 67)
         Me.RichTextBox2.TabIndex = 12
+        ' Received messages are transient; don't persist them into the settings XML
+        Me.RichTextBox2.Tag = "ignore"
         Me.RichTextBox2.Text = ""
         '
         'GroupBox2
