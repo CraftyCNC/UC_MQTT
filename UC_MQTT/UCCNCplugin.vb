@@ -190,7 +190,7 @@ Public Class UCCNCplugin
     Public Function Informplugin_event(Message As Object) As Object
         If Not (MyForm Is Nothing Or MyForm.IsDisposed) Then
             If TypeOf Message Is String Then
-                Dim receivedstr As String = Message
+                Dim receivedstr As String = DirectCast(Message, String)
                 ' No MsgBox: this callback runs on UCCNC's thread and a modal dialog
                 ' would hang UCCNC until someone dismisses it
                 MyForm.LogInfo("Informplugin message received: " & receivedstr)
@@ -206,7 +206,7 @@ Public Class UCCNCplugin
     Public Sub Informplugins_event(Message As Object)
         If Not (MyForm Is Nothing Or MyForm.IsDisposed) Then
             If TypeOf Message Is String Then
-                Dim receivedstr As String = Message
+                Dim receivedstr As String = DirectCast(Message, String)
                 ' No MsgBox: this callback runs on UCCNC's thread and a modal dialog
                 ' would hang UCCNC until someone dismisses it
                 MyForm.LogInfo("Informplugins message received: " & receivedstr)

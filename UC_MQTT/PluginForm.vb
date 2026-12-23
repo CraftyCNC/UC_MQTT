@@ -1412,7 +1412,7 @@ Private goingtoclose As Boolean = False
                 btnEngableToggle.Text = "Click to disable"
                 btnEngableToggle.BackColor = Color.PaleGreen
 
-                timerUpdate.Interval = nudUpdateRate.Value * 1000
+                timerUpdate.Interval = CInt(nudUpdateRate.Value * 1000)
                 timerUpdate.Enabled = True
             Else
                 ToolStripStatusLabel1.Text = "Need to setup Device Name and Connect to MQTT Server first"
@@ -1500,7 +1500,7 @@ Private goingtoclose As Boolean = False
     End Sub
 
     Private Sub nudUpdateRate_ValueChanged(sender As Object, e As EventArgs) Handles nudUpdateRate.ValueChanged
-        timerUpdate.Interval = nudUpdateRate.Value * 1000
+        timerUpdate.Interval = CInt(nudUpdateRate.Value * 1000)
     End Sub
 
     Private Sub Button1_Click(sender As Object, e As EventArgs) Handles Button1.Click
@@ -1541,7 +1541,7 @@ Public Class FormSerialisor
 
     Private Sub AddChildControls(ByVal xmlSerialisedForm As XmlTextWriter, ByVal c As Control)
         For Each childCtrl As Control In c.Controls
-            If childCtrl.Tag <> "ignore" Then
+            If CStr(childCtrl.Tag) <> "ignore" Then
 
                 If Not (TypeOf childCtrl Is Label) Then
                     xmlSerialisedForm.WriteStartElement("Control")
