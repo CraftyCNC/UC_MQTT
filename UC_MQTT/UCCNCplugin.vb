@@ -106,10 +106,9 @@ Public Class UCCNCplugin
     End Function
 
     ' Called from UCCNC when the user presses the Configuration button in the Plugin configuration menu.
-    ' Typically the plugin configuration window is shown to the user.
+    ' The plugin is configured through its main form (shown at startup and reachable from
+    ' the tray icon), so there is nothing separate to show here; the button is a no-op.
     Public Sub Configure_event()
-        Dim CForm As New ConfigForm(Me)
-        CForm.Show()
     End Sub
 
     ' Called from UCCNC when the plugin is loaded and started.

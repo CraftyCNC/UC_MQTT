@@ -41,7 +41,7 @@ The `bin/` folder contains a Release build with all dependencies:
 1. Start UCCNC
 2. Go to **Config** → **Plugins** → **Plugin settings**
 3. Find "UC_MQTT" in the plugin list and check the box to enable it
-4. Click the **Configuration** button (or the plugin's UI will appear automatically)
+4. The plugin's UI appears automatically when the plugin loads
 
 ## Initial Setup
 
