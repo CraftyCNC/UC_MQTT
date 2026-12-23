@@ -122,6 +122,9 @@ Private goingtoclose As Boolean = False
         tbUser.Enabled = cbUseLogin.Checked
         tbPassword.Enabled = cbUseLogin.Checked
 
+        ' Keep the cached device name in sync with the (possibly restored) control value
+        deviceName = tbMachineTopic.Text.Trim()
+
         ' ==== Setup buttons/LEDs
 
         If chkboxLED1.Checked Then
@@ -686,6 +689,8 @@ Private goingtoclose As Boolean = False
         End Try
     End Sub
 
+    Private Const MAX_RECEIVED_MESSAGE_CHARS As Integer = 30000
+
     Private Sub Client_MqttMsgPublishReceived(ByVal sender As Object, ByVal e As MqttMsgPublishEventArgs)
         SyncLock receivedMessagesLock
             ReceivedMessages.AppendLine()
@@ -693,6 +698,10 @@ Private goingtoclose As Boolean = False
             ReceivedMessages.AppendLine()
             ReceivedMessages.Append("Msg : " + Encoding.UTF8.GetString(e.Message))
             ReceivedMessages.AppendLine()
+            ' Keep only the most recent messages so the log and the textbox don't grow without bound
+            If ReceivedMessages.Length > MAX_RECEIVED_MESSAGE_CHARS Then
+                ReceivedMessages.Remove(0, ReceivedMessages.Length - MAX_RECEIVED_MESSAGE_CHARS)
+            End If
         End SyncLock
 
         SetText(GetMessageText())
@@ -1347,7 +1356,6 @@ Private goingtoclose As Boolean = False
 
     Private Sub Enable(sender As Object, e As EventArgs) Handles btnEngableToggle.Click
         toggleEnable()
-        PluginMain.filefinished = False
     End Sub
 
     Private Sub toggleEnable()
@@ -1355,8 +1363,9 @@ Private goingtoclose As Boolean = False
             DisablePublishing()
         Else
             EnablePublishing()
-
         End If
+        ' A stale end-of-run flag must not fire once publishing is re-enabled
+        PluginMain.filefinished = False
     End Sub
 
     Sub DisablePublishing()
@@ -1391,12 +1400,13 @@ Private goingtoclose As Boolean = False
                 timerUpdate.Interval = nudUpdateRate.Value * 1000
                 timerUpdate.Enabled = True
             Else
-                MessageBox.Show("Need to setup Device Name and Connect to MQTT Server first")
+                ToolStripStatusLabel1.Text = "Need to setup Device Name and Connect to MQTT Server first"
             End If
 
         Catch ex As Exception
+            ' No modal dialog: EnablePublishing also runs from form load (autoEnable)
             LogError("EnablePublishing error", ex)
-            MessageBox.Show(ex.ToString)
+            ToolStripStatusLabel1.Text = "Enable error: " & ex.Message
         End Try
     End Sub
 

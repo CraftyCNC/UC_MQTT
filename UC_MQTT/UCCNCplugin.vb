@@ -112,8 +112,7 @@ Public Class UCCNCplugin
     Public Function Getproperties_event(ByVal Properties As Plugininterface.Entry.Pluginproperties) As Plugininterface.Entry.Pluginproperties
         Properties.author = "E Brust / CraftyCNC"
         Properties.pluginname = "UC_MQTT"
-        Properties.pluginversion = "1.000"
-        'Properties.pluginversion = System.Reflection.Assembly.GetExecutingAssembly().GetName().Version.ToString ' Get version from Assembly info
+        Properties.pluginversion = System.Reflection.Assembly.GetExecutingAssembly().GetName().Version.ToString()
         Return Properties
     End Function
 
@@ -234,7 +233,7 @@ Public Class UCCNCplugin
                 MyForm.LogInfo("Informplugin message received: " & receivedstr)
             End If
         End If
-        Dim returnstr As String = "Return string by Plugintest"
+        Dim returnstr As String = "UC_MQTT"
         Return returnstr
     End Function
 
