@@ -600,7 +600,7 @@ Private goingtoclose As Boolean = False
             Tip("UCCNC LED number to monitor for this row. See the LED codes help file.", LEDRowNumberCombos(n - 1))
             Tip("Click to choose which LED state (ON or OFF) counts as the trigger for this row.", LEDRowTriggerChecks(n - 1))
             Tip("Message text to send when this LED reaches the selected state." & vbCrLf &
-                "Published to <machine>/led" & n & "_state while publishing is enabled.", LEDRowMessageBoxes(n - 1))
+                "Published to <machine>/led" & n & "_state/state while publishing is enabled.", LEDRowMessageBoxes(n - 1))
         Next
     End Sub
 

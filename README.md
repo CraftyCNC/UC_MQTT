@@ -35,7 +35,7 @@ State topics are published every update interval (set in the plugin, in seconds)
 | `<machine>/current_line/state` | current G-code line number | always |
 | `<machine>/percent_complete/state` | percent of job complete (2 decimals), or `NA` when not running | always |
 | `<machine>/run_time/state` | job run time as shown on the UCCNC job status page | always |
-| `<machine>/ledN/state` | user-configured message when LED N reaches its trigger state | *User Selected UCCNC LED N* checkboxes (N = 1-5) |
+| `<machine>/ledN_state/state` | user-configured message when LED N reaches its trigger state | *User Selected UCCNC LED N* checkboxes (N = 1-5) |
 
 ### Home Assistant discovery
 Each of the entities above is announced as a retained `sensor` (QoS 1) on

@@ -138,7 +138,7 @@ For each row (1-5):
 - Click the trigger button until it shows "LED ON" (green)
 - Enter "Spindle Running" in the message box
 
-**Topic:** Messages are published to `<machine>/ledN/state` (where N is the row number, 1-5).
+**Topic:** Messages are published to `<machine>/ledN_state/state` (where N is the row number, 1-5).
 
 **Discovery:** Enabled custom LED rows are automatically announced in Home Assistant discovery when you click "Publish Discovery".
 
@@ -179,11 +179,11 @@ The plugin supports Home Assistant MQTT Discovery, which automatically creates s
 
 1. Ensure you're connected to your MQTT broker
 2. Click **Publish Discovery** on the Connection tab
-3. Home Assistant will automatically create sensors for all enabled status messages and custom LED rows
+3. Home Assistant will automatically create sensors for the machine's status entities (estop, limit, run, spindle, run time, current line and percent complete) and for each enabled custom LED row
 
 ### What Gets Announced
 
-Each enabled sensor is announced as a retained `sensor` (QoS 1) on:
+Each sensor is announced as a retained `sensor` (QoS 1) on:
 ```
 homeassistant/sensor/<machine>/<entity>/config
 ```
@@ -302,11 +302,11 @@ State topics are published every update interval (set in the plugin, in seconds)
 | `<machine>/current_line/state` | Current G-code line number | Always |
 | `<machine>/percent_complete/state` | Percent of job complete (2 decimals), or `NA` when not running | Always |
 | `<machine>/run_time/state` | Job run time as shown on the UCCNC job status page | Always |
-| `<machine>/ledN/state` | User-configured message when LED N reaches its trigger state | *User Selected UCCNC LED N* checkboxes (N = 1-5) |
+| `<machine>/ledN_state/state` | User-configured message when LED N reaches its trigger state | *User Selected UCCNC LED N* checkboxes (N = 1-5) |
 
 ### Home Assistant Discovery Topics
 
-Each enabled sensor is announced as a retained `sensor` (QoS 1) on:
+Each sensor is announced as a retained `sensor` (QoS 1) on:
 ```
 homeassistant/sensor/<machine>/<entity>/config
 ```

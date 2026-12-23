@@ -449,7 +449,7 @@
                 </ul>
             </div>
             
-            <p><strong>Topic:</strong> Messages are published to <code>&lt;machine&gt;/ledN/state</code> (where N is the row number, 1-5).</p>
+            <p><strong>Topic:</strong> Messages are published to <code>&lt;machine&gt;/ledN_state/state</code> (where N is the row number, 1-5).</p>
             <p><strong>Discovery:</strong> Enabled custom LED rows are automatically announced in Home Assistant discovery when you click "Publish Discovery".</p>
         </div>
 
@@ -489,11 +489,11 @@
             <ol>
                 <li>Ensure you're connected to your MQTT broker</li>
                 <li>Click <strong>Publish Discovery</strong> on the Connection tab</li>
-                <li>Home Assistant will automatically create sensors for all enabled status messages and custom LED rows</li>
+                <li>Home Assistant will automatically create sensors for the machine's status entities (estop, limit, run, spindle, run time, current line and percent complete) and for each enabled custom LED row</li>
             </ol>
             
             <h3>What Gets Announced</h3>
-            <p>Each enabled sensor is announced as a retained <code>sensor</code> (QoS 1) on:</p>
+            <p>Each sensor is announced as a retained <code>sensor</code> (QoS 1) on:</p>
             <pre><code>homeassistant/sensor/&lt;machine&gt;/&lt;entity&gt;/config</code></pre>
             
             <p>With:</p>
@@ -663,7 +663,7 @@
                         <td>Always</td>
                     </tr>
                     <tr>
-                        <td><code>&lt;machine&gt;/ledN/state</code></td>
+                        <td><code>&lt;machine&gt;/ledN_state/state</code></td>
                         <td>User-configured message when LED N reaches its trigger state</td>
                         <td><em>User Selected UCCNC LED N</em> checkboxes (N = 1-5)</td>
                     </tr>
@@ -671,7 +671,7 @@
             </table>
             
             <h3>Home Assistant Discovery Topics</h3>
-            <p>Each enabled sensor is announced as a retained <code>sensor</code> (QoS 1) on:</p>
+            <p>Each sensor is announced as a retained <code>sensor</code> (QoS 1) on:</p>
             <pre><code>homeassistant/sensor/&lt;machine&gt;/&lt;entity&gt;/config</code></pre>
             
             <h3>Other Topics</h3>
