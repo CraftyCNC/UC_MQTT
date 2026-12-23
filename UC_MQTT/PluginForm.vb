@@ -28,6 +28,14 @@ Public Class PluginForm
 Public publishingEnabled As Boolean
     Public LEDState(0 To 5) As Boolean
 
+    ' Typed references to the five custom-LED-row controls, indexed 0-4 for rows 1-5.
+    ' Replaces the old Controls.Find-by-name lookups, which were case-insensitive but
+    ' fragile and carried a runtime "control not found" fallback path.
+    Private LEDRowEnableChecks() As CheckBox
+    Private LEDRowNumberCombos() As ComboBox
+    Private LEDRowTriggerChecks() As CheckBox
+    Private LEDRowMessageBoxes() As TextBox
+
 Private goingtoclose As Boolean = False
     Private closeDialogResult As DialogResult
 
@@ -83,6 +91,19 @@ Private goingtoclose As Boolean = False
         Me.UC = CallerPluginMain.UC
         Me.PluginMain = CallerPluginMain
         InitializeComponent()
+        InitLEDRowControls()
+    End Sub
+
+    ' Builds the typed arrays that replace the Controls.Find-by-name lookups for the
+    ' five custom-LED-row controls. Called once from the constructor, after InitializeComponent
+    ' has created the controls.
+    Private Sub InitLEDRowControls()
+        LEDRowEnableChecks = New CheckBox() {CheckBox1, CheckBox2, CheckBox3, CheckBox4, CheckBox5}
+        ' Row 1's combo is named comboBox1 (lowercase) while rows 2-5 are ComboBox2-ComboBox5
+        ' (uppercase); the typed fields reference each control correctly regardless.
+        LEDRowNumberCombos = New ComboBox() {comboBox1, ComboBox2, ComboBox3, ComboBox4, ComboBox5}
+        LEDRowTriggerChecks = New CheckBox() {chkboxLED1, chkboxLED2, chkboxLED3, chkboxLED4, chkboxLED5}
+        LEDRowMessageBoxes = New TextBox() {txtboxLED1Msg, txtboxLED2Msg, txtboxLED3Msg, txtboxLED4Msg, txtboxLED5Msg}
     End Sub
 
     Private Sub PluginForm_Load(sender As System.Object, e As System.EventArgs) Handles MyBase.Load
@@ -575,19 +596,13 @@ Private goingtoclose As Boolean = False
 
         For i As Integer = 1 To 5
             Dim n As Integer = i
-            Tip("Enable monitoring of this user-defined UCCNC LED.", FindCtl("CheckBox" & n))
-            Tip("UCCNC LED number to monitor for this row. See the LED codes help file.", FindCtl("comboBox" & n))
-            Tip("Click to choose which LED state (ON or OFF) counts as the trigger for this row.", FindCtl("chkboxLED" & n))
+            Tip("Enable monitoring of this user-defined UCCNC LED.", LEDRowEnableChecks(n - 1))
+            Tip("UCCNC LED number to monitor for this row. See the LED codes help file.", LEDRowNumberCombos(n - 1))
+            Tip("Click to choose which LED state (ON or OFF) counts as the trigger for this row.", LEDRowTriggerChecks(n - 1))
             Tip("Message text to send when this LED reaches the selected state." & vbCrLf &
-                "Published to <machine>/led" & n & "_state while publishing is enabled.", FindCtl("txtboxLED" & n & "Msg"))
+                "Published to <machine>/led" & n & "_state while publishing is enabled.", LEDRowMessageBoxes(n - 1))
         Next
     End Sub
-
-    Private Function FindCtl(name As String) As Control
-        Dim found() As Control = Me.Controls.Find(name, True)
-        If found.Length > 0 Then Return found(0)
-        Return Nothing
-    End Function
 
 #End Region
 
@@ -1195,14 +1210,16 @@ Private goingtoclose As Boolean = False
         Next
     End Sub
 
-    ' Row 1-5 accessor helpers: the controls have individual names, so look them up by name
+    ' Row 1-5 accessor helpers over the typed control arrays (indexed 0-4).
     Private Function IsCustomLEDRowEnabled(n As Integer) As Boolean
-        Dim cb As CheckBox = TryCast(GetCustomLEDControl("CheckBox" & n, n), CheckBox)
+        Dim cb As CheckBox = LEDRowEnableChecks(n - 1)
         Return cb IsNot Nothing AndAlso cb.Checked
     End Function
 
     Private Function GetCustomLEDMessage(n As Integer) As String
-        Return CStr(GetCustomLEDControl("txtboxLED" & n & "Msg", n).Text)
+        Dim tb As TextBox = LEDRowMessageBoxes(n - 1)
+        If tb Is Nothing Then Return ""
+        Return tb.Text
     End Function
 
     ' Returns the configured UCCNC LED number, or 0 when no valid number is selected.
@@ -1210,19 +1227,11 @@ Private goingtoclose As Boolean = False
     ' not a number (including the placeholder and the "161 - 211" range entry) is invalid.
     Private Function GetCustomLEDNumber(n As Integer) As Integer
         Dim ledNum As Integer
-        If Integer.TryParse(GetCustomLEDControl("comboBox" & n, n).Text, ledNum) AndAlso ledNum > 0 Then
+        Dim cb As ComboBox = LEDRowNumberCombos(n - 1)
+        If cb IsNot Nothing AndAlso Integer.TryParse(cb.Text, ledNum) AndAlso ledNum > 0 Then
             Return ledNum
         End If
         Return 0
-    End Function
-
-    Private Function GetCustomLEDControl(controlName As String, n As Integer) As Control
-        Dim found() As Control = Me.Controls.Find(controlName, True)
-        If found.Length = 0 Then
-            LogError("Custom LED control not found", New Exception(controlName & " (row " & n & ")"))
-            Return New Control()
-        End If
-        Return found(0)
     End Function
 
 #End Region
