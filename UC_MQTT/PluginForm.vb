@@ -496,26 +496,14 @@ Private goingtoclose As Boolean = False
         Return CByte(Math.Max(0, Math.Min(2, cb.SelectedIndex)))
     End Function
 
-    ' Log errors to a file for debugging
+    ' Log errors to a file for debugging. Never throws.
     Public Sub LogError(context As String, ex As Exception)
-        Try
-            Dim logPath As String = Application.StartupPath & "\UC_MQTT_error.log"
-            Dim logEntry As String = $"{DateTime.Now:yyyy-MM-dd HH:mm:ss} [{context}] {ex.GetType().Name}: {ex.Message}{Environment.NewLine}{ex.StackTrace}{Environment.NewLine}{Environment.NewLine}"
-            System.IO.File.AppendAllText(logPath, logEntry)
-        Catch
-            ' If logging fails, don't crash the plugin
-        End Try
+        LogWriter.ErrorEntry(context, ex)
     End Sub
 
-    ' Log general info messages
+    ' Log general info messages. Never throws.
     Public Sub LogInfo(message As String)
-        Try
-            Dim logPath As String = Application.StartupPath & "\UC_MQTT_info.log"
-            Dim logEntry As String = $"{DateTime.Now:yyyy-MM-dd HH:mm:ss} {message}{Environment.NewLine}"
-            System.IO.File.AppendAllText(logPath, logEntry)
-        Catch
-            ' If logging fails, don't crash the plugin
-        End Try
+        LogWriter.InfoEntry(message)
     End Sub
 
 #Region "Tool tips"
@@ -1617,9 +1605,7 @@ Public Class FormSerialisor
                     SetControlProperties(CType(c, Control), n)
                 Catch ex As Exception
                     ' Log deserialization errors but don't crash
-                    Dim logPath As String = Application.StartupPath & "\UC_MQTT_error.log"
-                    Dim logEntry As String = $"{DateTime.Now:yyyy-MM-dd HH:mm:ss} [Deserialise] {ex.GetType().Name}: {ex.Message}{Environment.NewLine}{ex.StackTrace}{Environment.NewLine}{Environment.NewLine}"
-                    System.IO.File.AppendAllText(logPath, logEntry)
+                    LogWriter.ErrorEntry("Deserialise", ex)
                 End Try
             Next
         End If
@@ -1681,13 +1667,7 @@ Public Class FormSerialisor
     End Sub
 
     Private Sub LogDeserialiseWarning(message As String)
-        Try
-            Dim logPath As String = Application.StartupPath & "\UC_MQTT_error.log"
-            Dim logEntry As String = $"{DateTime.Now:yyyy-MM-dd HH:mm:ss} [Deserialise] {message}{Environment.NewLine}"
-            System.IO.File.AppendAllText(logPath, logEntry)
-        Catch
-            ' If logging fails, don't crash the plugin
-        End Try
+        LogWriter.ErrorEntry("Deserialise", message)
     End Sub
 
     Private Function GetImmediateChildControl(ByVal ctrl As Control(), ByVal currentCtrl As Control) As Control
@@ -1705,4 +1685,42 @@ Public Class FormSerialisor
 
         Return c
     End Function
+End Class
+
+Public Class LogWriter
+    ' All log writes go through here so the rotation cap cannot be bypassed.
+    ' Never throws: logging must not crash the plugin.
+    Private Shared logLock As New Object()
+    Private Const LOG_MAX_BYTES As Long = 2 * 1024 * 1024
+
+    Private Shared Sub Append(fileName As String, entry As String)
+        Try
+            If String.IsNullOrEmpty(entry) Then Return
+            SyncLock logLock
+                Dim logPath As String = Application.StartupPath & "\" & fileName
+                If File.Exists(logPath) Then
+                    If New FileInfo(logPath).Length > LOG_MAX_BYTES Then
+                        Dim backupPath As String = logPath & ".1"
+                        If File.Exists(backupPath) Then File.Delete(backupPath)
+                        File.Move(logPath, backupPath)
+                    End If
+                End If
+                File.AppendAllText(logPath, entry)
+            End SyncLock
+        Catch
+            ' If logging fails, don't crash the plugin
+        End Try
+    End Sub
+
+    Public Shared Sub ErrorEntry(context As String, ex As Exception)
+        Append("UC_MQTT_error.log", $"{DateTime.Now:yyyy-MM-dd HH:mm:ss} [{context}] {ex.GetType().Name}: {ex.Message}{Environment.NewLine}{ex.StackTrace}{Environment.NewLine}{Environment.NewLine}")
+    End Sub
+
+    Public Shared Sub ErrorEntry(context As String, message As String)
+        Append("UC_MQTT_error.log", $"{DateTime.Now:yyyy-MM-dd HH:mm:ss} [{context}] {message}{Environment.NewLine}")
+    End Sub
+
+    Public Shared Sub InfoEntry(message As String)
+        Append("UC_MQTT_info.log", $"{DateTime.Now:yyyy-MM-dd HH:mm:ss} {message}{Environment.NewLine}")
+    End Sub
 End Class

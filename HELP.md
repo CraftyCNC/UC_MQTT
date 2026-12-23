@@ -256,6 +256,8 @@ The plugin logs errors and info messages to:
 - `UC_MQTT_error.log` — Errors (connection failures, publish errors, deserialization warnings)
 - `UC_MQTT_info.log` — Informational messages (connection events, plugin messages)
 
+Each file is capped at 2 MB; when it is full, it is rotated to `<name>.1` (one backup is kept).
+
 Log files are located in UCCNC's startup folder (same folder as `UCCNC.exe`).
 
 ### Common Issues
