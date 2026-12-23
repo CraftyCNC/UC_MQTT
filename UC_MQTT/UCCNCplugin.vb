@@ -39,11 +39,6 @@ Public Class UCCNCplugin
         End Set
     End Property
 
-    ' Cached copy of the form's update-rate setting (seconds).
-    ' Loop_event runs on UCCNC's loop thread and must not touch WinForms controls.
-    ' Written by the UI thread, read by the loop thread; an Integer read/write is atomic.
-    Friend UpdateRateSec As Integer = 1
-
     ' Volatile read/write helpers (System.Threading.Volatile in .NET 4.5+)
     Private Shared Function VolatileReadFlag(ByRef location As Boolean) As Boolean
         Return System.Threading.Volatile.Read(location)
@@ -94,12 +89,6 @@ Public Class UCCNCplugin
             End SyncLock
         End Set
     End Property
-
-    Private _swenab As New Stopwatch
-    Private _swdisab As New Stopwatch
-    Private incycle As Boolean = False
-
-
 
     ' Called when the plugin is initialised.
     ' The parameter is the Plugin interface object which contains all functions prototypes for calls and callbacks.
@@ -174,42 +163,16 @@ Public Class UCCNCplugin
 
             running = UC.GetLED(54)  ' The 'RUN' LED is on or off?
 
-            ' Detect end of a G-code run: the RUN LED must have been on for longer than the
-            ' time delay (so very short runs are ignored), then drop. filefinished is raised
-            ' once at that moment and consumed by the form's update timer.
+            ' Fire run-start and run-end symmetrically: every run that starts raises
+            ' runstarted, and every run that ends raises filefinished. That keeps the
+            ' dust collector in sync — the ON command sent at start is always matched
+            ' by the OFF command when the run ends, even for very short runs.
             If Not lastrunning And running Then ' LED 54 just went from off to on
-                ' Raise the start-of-run event right away (not debounced like the
-                ' end-of-run event) so the dust collector turns on as soon as the
-                ' cycle begins, before cutting starts producing dust.
                 runstarted = True
-
-                _swenab.Start()
-
-                _swdisab.Stop()
-                _swdisab.Reset()
             End If
 
-            If incycle And lastrunning And Not running Then ' LED 54 just went from on to off
-                _swenab.Stop()
-                _swenab.Reset()
-
-                _swdisab.Start()
-
+            If lastrunning And Not running Then ' LED 54 just went from on to off
                 filefinished = True
-            End If
-
-            If _swenab.ElapsedMilliseconds > UpdateRateSec * 1000 And running Then
-                incycle = True
-
-                _swenab.Stop()
-                _swenab.Reset()
-            End If
-
-            If _swdisab.ElapsedMilliseconds > UpdateRateSec * 1000 And Not running Then
-                ' filefinished was already raised when the RUN LED dropped; don't raise it twice
-                _swdisab.Stop()
-                _swdisab.Reset()
-                incycle = False
             End If
 
             lastrunning = running

@@ -361,7 +361,7 @@
                         <td><strong>Finished (Cycle done)</strong></td>
                         <td><code>&lt;machine&gt;/run_status/state</code></td>
                         <td><code>Running</code>, <code>Idle</code></td>
-                        <td>Also enables the end-of-run trigger for dust collector</td>
+                        <td>Reports run state while a G-code file is running</td>
                     </tr>
                     <tr>
                         <td><strong>Spindle on/off</strong></td>
@@ -380,7 +380,7 @@
             </ul>
             
             <h3>Update Rate</h3>
-            <p><strong>Seconds</strong> — Sets how often status is published, and how long the cycle must be running (or stopped) before a start/stop is recognized. Larger values filter out very short runs. Default: 1 second.</p>
+            <p><strong>Seconds</strong> — Sets how often status is published. Default: 1 second.</p>
             
             <h3>Custom LED Rows</h3>
             <p>See <a href="#custom-led-monitoring">Custom LED Monitoring</a> below.</p>
@@ -462,7 +462,7 @@
             <p><strong>Method 3:</strong> Right-click the tray icon → <strong>Enable</strong> or <strong>Disable</strong></p>
             
             <div class="note">
-                <strong>Requirements:</strong> Publishing requires a broker connection and a valid machine name. If you try to enable without these, you'll see a message box.
+                <strong>Requirements:</strong> Publishing requires a broker connection and a valid machine name. If you try to enable without these, the status bar explains what is missing.
             </div>
             
             <h3>What Gets Published</h3>
@@ -509,7 +509,7 @@
 
         <div class="section" id="dust-collector-integration">
             <h2>Dust Collector Integration</h2>
-            <p>The plugin can automatically turn a dust collector on when a G-code run starts and off when it finishes, by publishing <code>ON</code>/<code>OFF</code> commands to a topic you configure.</p>
+            <p>The plugin can automatically turn a dust collector on when a G-code run starts and off when it finishes, by publishing <code>ON</code>/<code>OFF</code> commands to a topic you configure. Dust collector commands always work — they are not tied to status publishing being enabled.</p>
 
             <h3>Setup</h3>
             <ol>
@@ -523,10 +523,10 @@
             <ul>
                 <li>The plugin monitors the RUN LED (LED 54)</li>
                 <li>When a G-code program starts (RUN LED turns on), the plugin publishes the ON command to your configured topic</li>
-                <li>When a G-code program finishes (RUN LED drops after being on for longer than the update rate), the plugin publishes the OFF command to your configured topic</li>
+                <li>When a G-code program finishes (RUN LED drops), the plugin publishes the OFF command to your configured topic</li>
                 <li>If <strong>Dust collector OFF on shutdown</strong> is checked, the OFF command is also published when the plugin closes or UCCNC shuts down, so a collector left on by an interrupted run is switched off</li>
                 <li>The dust collector should be configured to listen for these messages and start/shut down accordingly</li>
-                <li>Commands are only sent while the plugin is connected to the broker and publishing is enabled</li>
+                <li>Commands are only sent while the plugin is connected to the broker</li>
                 <li>If the broker connection drops during a run, the plugin keeps retrying every minute until it reconnects</li>
             </ul>
 

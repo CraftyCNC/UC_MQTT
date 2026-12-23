@@ -91,7 +91,7 @@ Check the boxes to enable publishing for each status:
 |----------|-------|----------------|-------|
 | **Estop/Reset** | `<machine>/estop_status/state` | `Estop`, `Cleared` | Reports 'Estop' when either the reset signal (LED 25) or estop signal (LED 36) is active. Works for machines where reset is momentary. If your machine's reset signal stays active during estop, you may see false 'Estop' reports after clearing — in that case, monitor only LED 36 via a custom LED row instead. |
 | **Limit Switch Hit** | `<machine>/limit_status/state` | `Hard Limit`, `Soft Limit`, `Cleared` | Reports which limit is active |
-| **Finished (Cycle done)** | `<machine>/run_status/state` | `Running`, `Idle` | Also enables the end-of-run trigger for dust collector |
+| **Finished (Cycle done)** | `<machine>/run_status/state` | `Running`, `Idle` | Reports run state while a G-code file is running |
 | **Spindle on/off** | `<machine>/spindle_status/state` | `Running`, `Idle` | Reports 'Running' when spindle CW or CCW is on |
 
 **Always Published:**
@@ -101,7 +101,7 @@ Check the boxes to enable publishing for each status:
 
 ### Update Rate
 
-**Seconds** — Sets how often status is published, and how long the cycle must be running (or stopped) before a start/stop is recognized. Larger values filter out very short runs. Default: 1 second.
+**Seconds** — Sets how often status is published. Default: 1 second.
 
 ### Custom LED Rows
 
@@ -152,7 +152,7 @@ For each row (1-5):
 
 **Method 3:** Right-click the tray icon → **Enable** or **Disable**
 
-**Requirements:** Publishing requires a broker connection and a valid machine name. If you try to enable without these, you'll see a message box.
+**Requirements:** Publishing requires a broker connection and a valid machine name. If you try to enable without these, the status bar explains what is missing.
 
 ### What Gets Published
 
@@ -199,7 +199,7 @@ If you prefer to configure sensors manually in Home Assistant, use the MQTT topi
 
 ## Dust Collector Integration
 
-The plugin can automatically turn a dust collector on when a G-code run starts and off when it finishes, by publishing `ON`/`OFF` commands to a topic you configure.
+The plugin can automatically turn a dust collector on when a G-code run starts and off when it finishes, by publishing `ON`/`OFF` commands to a topic you configure. Dust collector commands always work — they are not tied to status publishing being enabled.
 
 ### Setup
 
@@ -212,10 +212,10 @@ The plugin can automatically turn a dust collector on when a G-code run starts a
 
 - The plugin monitors the RUN LED (LED 54)
 - When a G-code program starts (RUN LED turns on), the plugin publishes the ON command to your configured topic
-- When a G-code program finishes (RUN LED drops after being on for longer than the update rate), the plugin publishes the OFF command to your configured topic
+- When a G-code program finishes (RUN LED drops), the plugin publishes the OFF command to your configured topic
 - If the **Dust collector OFF on shutdown** option is checked, the OFF command is also published when the plugin closes or UCCNC shuts down, so a collector left on by an interrupted run is switched off
 - The dust collector should be configured to listen for these messages and start/shut down accordingly
-- Commands are only sent while the plugin is connected to the broker and publishing is enabled
+- Commands are only sent while the plugin is connected to the broker
 - If the broker connection drops during a run, the plugin keeps retrying every minute until it reconnects
 
 **Note:** The dust collector itself is not part of this plugin. If you don't have one, the messages are harmless and can be ignored.

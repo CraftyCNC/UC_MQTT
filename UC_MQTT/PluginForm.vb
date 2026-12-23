@@ -32,6 +32,14 @@ Private goingtoclose As Boolean = False
     Private closeDialogResult As DialogResult
 
     Dim client As MqttClient
+
+    ' Always-on watchdog for the run-start/end events. Dust collector commands must work
+    ' even when status publishing is disabled, so they are consumed here rather than in
+    ' the publishing timer. 100ms is well below the 25Hz loop rate, so commands fire
+    ' roughly as soon as the RUN LED changes.
+    Private dcTimer As System.Windows.Forms.Timer
+    Private Const DC_POLL_INTERVAL_MS As Integer = 100
+
     Dim ReceivedMessages As StringBuilder = New StringBuilder(4096)
     Dim receivedMessagesLock As New Object() ' Thread safety for ReceivedMessages StringBuilder
 
@@ -87,6 +95,13 @@ Private goingtoclose As Boolean = False
 
         btnEngableToggle.Text = "Click to enable"
         btnEngableToggle.BackColor = Color.PaleVioletRed
+
+        ' Always-on watchdog for the run-start/end events (dust collector)
+        dcTimer = New System.Windows.Forms.Timer()
+        AddHandler dcTimer.Tick, AddressOf DcTimer_Tick
+        dcTimer.Interval = DC_POLL_INTERVAL_MS
+        dcTimer.Start()
+
         '====================
 
         '=====================
@@ -310,6 +325,11 @@ Private goingtoclose As Boolean = False
     Private Sub StopLoopAndDisconnect()
         timerUpdate.Enabled = False
 
+        ' Stop the always-on dust collector watchdog
+        If dcTimer IsNot Nothing Then
+            dcTimer.Stop()
+        End If
+
         ' Clear the last known readings so listeners (e.g. Home Assistant) don't keep
         ' showing stale values after shutdown. Must happen while still connected.
         PublishBlankStates()
@@ -527,10 +547,10 @@ Private goingtoclose As Boolean = False
             "You must be connected to the broker first.", Button1)
         Tip("Connect to the broker automatically when UCCNC starts and loads this plugin.", cbAutoConnect)
         Tip("When checked, the plugin publishes the OFF command below to the topic at right when a G-code run finishes (RUN LED drops)." & vbCrLf &
-            "Uncheck it if you do not want the dust collector command sent. Only sent while connected and Enabled.", cbDCOff)
+            "Uncheck it if you do not want the dust collector command sent. Only sent while connected.", cbDCOff)
         Tip("Topic that receives the dust collector commands, for example DustCollector. The payload is the command text from the ON/OFF boxes.", lblDCTopic, tbDCTopic)
         Tip("When checked, the plugin publishes the ON command below to the topic at right as soon as a G-code run starts (RUN LED turns on)." & vbCrLf &
-            "Only sent while connected and Enabled.", cbDCOn)
+            "Only sent while connected.", cbDCOn)
         Tip("Command published to the dust collector topic when a run starts. Default ON. Change it if your relay or board expects different text.", lblDCOnCmd, tbDCOnCmd)
         Tip("Command published to the dust collector topic when a run ends. Default OFF. Change it if your relay or board expects different text.", lblDCOffCmd, tbDCOffCmd)
         Tip("When checked, the plugin publishes the OFF command to the dust collector topic when the plugin closes or UCCNC shuts down, so a collector left on by an interrupted run is switched off.", cbDCShutdownOff)
@@ -560,10 +580,9 @@ Private goingtoclose As Boolean = False
         ' ---- Message Setup tab
         Tip("Publishes the UCCNC E-stop / Reset state as <machine>/estop_status/state (Estop or Cleared).", ChkBoxEstop)
         Tip("Publishes limit state as <machine>/limit_status/state (Hard Limit, Soft Limit or Cleared).", chkboxLimit)
-        Tip("Publishes run state as <machine>/run_status/state (Running or Idle) and enables the end-of-run trigger.", chkboxCycleDone)
+        Tip("Publishes run state as <machine>/run_status/state (Running or Idle).", chkboxCycleDone)
         Tip("Publishes spindle state as <machine>/spindle_status/state (Running when spindle CW or CCW is on, otherwise Idle).", chkboxSpindle)
-        Tip("Seconds. Sets how often status is published, and how long the cycle must be running (or stopped) before a start/stop is recognised." & vbCrLf &
-            "Larger values filter out very short runs.", Label9, nudUpdateRate)
+        Tip("Seconds. Sets how often status is published.", Label9, nudUpdateRate)
         Tip("Opens the help file listing UCCNC LED numbers you can monitor.", btnLEDHelp)
 
         For i As Integer = 1 To 5
@@ -935,36 +954,46 @@ Private goingtoclose As Boolean = False
 
         faultcheck()
 
-        If PluginMain.runstarted = True Then
+    End Sub
 
-            If cbDCOn.Checked Then
-                SendDCCommand(tbDCOnCmd.Text)
+    ' Consumes the run-start/end events and sends the dust collector commands.
+    ' Runs always (independent of the publishing toggle) because the dust collector
+    ' is a safety device: it must work even when status publishing is off.
+    Private Sub DcTimer_Tick(sender As Object, e As EventArgs)
+        Try
+            If PluginMain.runstarted = True Then
+
+                If cbDCOn.Checked Then
+                    SendDCCommand(tbDCOnCmd.Text)
+                End If
+
+                ' If auto-reconnect had given up while idle, start retrying again now that a
+                ' run is active and the connection matters (only when a disconnect was seen
+                ' and no retry is currently pending)
+                If (reconnectAttempts > 0 OrElse persistentReconnect) AndAlso
+                   Not intentionalDisconnect AndAlso
+                   (client Is Nothing OrElse Not client.IsConnected()) AndAlso
+                   (reconnectTimer Is Nothing OrElse Not reconnectTimer.Enabled) Then
+                    StartReconnectCycle()
+                End If
+
+                PluginMain.runstarted = False
+
             End If
 
-            ' If auto-reconnect had given up while idle, start retrying again now that a
-            ' run is active and the connection matters (only when a disconnect was seen
-            ' and no retry is currently pending)
-            If (reconnectAttempts > 0 OrElse persistentReconnect) AndAlso
-               Not intentionalDisconnect AndAlso
-               (client Is Nothing OrElse Not client.IsConnected()) AndAlso
-               (reconnectTimer Is Nothing OrElse Not reconnectTimer.Enabled) Then
-                StartReconnectCycle()
+            If PluginMain.filefinished = True Then
+
+                If cbDCOff.Checked Then
+                    SendDCCommand(tbDCOffCmd.Text)
+                End If
+
+                PluginMain.filefinished = False
+
             End If
-
-            PluginMain.runstarted = False
-
-        End If
-
-        If PluginMain.filefinished = True Then
-
-            If cbDCOff.Checked Then
-                SendDCCommand(tbDCOffCmd.Text)
-            End If
-
-            PluginMain.filefinished = False
-
-        End If
-
+        Catch ex As Exception
+            ' The dust collector path must never crash the form
+            LogError("DC watchdog error", ex)
+        End Try
     End Sub
 
     ' Publishes the given command text to the dust collector topic.
@@ -1364,15 +1393,13 @@ Private goingtoclose As Boolean = False
         Else
             EnablePublishing()
         End If
-        ' A stale end-of-run flag must not fire once publishing is re-enabled
-        PluginMain.filefinished = False
     End Sub
 
     Sub DisablePublishing()
         publishingEnabled = False
 
         NotifyIcon1.BalloonTipTitle = "UC MQTT - Disabled"
-        NotifyIcon1.BalloonTipText = "Disabling MQTT publishing"
+        NotifyIcon1.BalloonTipText = "Disabling status publishing"
         NotifyIcon1.Text = "UC MQTT Disabling"
         NotifyIcon1.ShowBalloonTip(5000)
         NotifyIcon1.Icon = My.Resources.Red
@@ -1389,7 +1416,7 @@ Private goingtoclose As Boolean = False
             If (Me.deviceName.Length <> 0 AndAlso client IsNot Nothing AndAlso client.IsConnected()) Then
                 publishingEnabled = True
                 NotifyIcon1.BalloonTipTitle = "UC MQTT - Enabled"
-                NotifyIcon1.BalloonTipText = "Enabling MQTT publishing"
+                NotifyIcon1.BalloonTipText = "Enabling status publishing"
                 NotifyIcon1.Text = "UC MQTT Enabled"
                 NotifyIcon1.ShowBalloonTip(5000)
                 NotifyIcon1.Icon = My.Resources.Green
@@ -1486,8 +1513,6 @@ Private goingtoclose As Boolean = False
 
     Private Sub nudUpdateRate_ValueChanged(sender As Object, e As EventArgs) Handles nudUpdateRate.ValueChanged
         timerUpdate.Interval = nudUpdateRate.Value * 1000
-        ' Publish to the thread-safe copy read by the plugin's Loop_event
-        PluginMain.UpdateRateSec = CInt(nudUpdateRate.Value)
     End Sub
 
     Private Sub Button1_Click(sender As Object, e As EventArgs) Handles Button1.Click
