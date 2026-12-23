@@ -1,6 +1,4 @@
-﻿Option Explicit Off
-
-Imports System.Threading
+﻿Imports System.Threading
 Imports System.Windows.Forms
 Imports System.Text
 Imports System.Drawing
